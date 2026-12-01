@@ -78,6 +78,8 @@ export interface AccountSignIn {
   message?: string | null;
   errorCode?: string | null;
   action?: string | null;
+  canRegister?: boolean;
+  registerScriptId?: string | null;
   schedule?: {
     scriptId: string;
     name: string;
@@ -222,7 +224,7 @@ export interface AccountOverview extends Account {
     disabled: boolean;
     envVars?: Record<string, string> | null;
     lastLoginAt?: string | null;
-    site: { id: string; key: string; name: string; appId: string; iconUrl?: string | null; pointsName: string };
+    site: { id: string; key: string; name: string; appId: string; iconUrl?: string | null; pointsName: string; registrationMode?: string };
     runStats: RunStats;
     pointAccount?: {
       balance: number;
@@ -420,7 +422,18 @@ export interface Run {
     };
   };
   siteScript?: { id: string; name: string; filePath: string; args: string } | null;
-  site?: { id: string; key: string; name: string; appId?: string } | null;
+  site?: {
+    id: string;
+    key: string;
+    name: string;
+    appId?: string;
+    registrationMode?: string;
+    scripts?: Array<{
+      id: string;
+      filePath: string;
+      capabilities: string[];
+    }>;
+  } | null;
   siteAccount?: {
     id: string;
     nickname?: string | null;
@@ -603,6 +616,31 @@ export interface SourceTestResult {
   bytes: number;
 }
 
+export interface SyncScriptChange {
+  filePath: string;
+  name: string;
+  enabled: boolean;
+  installedEnabled: boolean | null;
+  status: 'added' | 'updated' | 'status_changed' | 'removed' | 'unchanged';
+}
+
+export interface SyncAppChange {
+  key: string;
+  name: string;
+  appId: string;
+  iconUrl?: string | null;
+  version: string;
+  installedVersion?: string | null;
+  siteId?: string | null;
+  status: 'new' | 'updated';
+  scripts: SyncScriptChange[];
+}
+
+export interface SourceSyncChanges {
+  newApps: SyncAppChange[];
+  updatedApps: SyncAppChange[];
+}
+
 export interface SourceSyncResult {
   sourceId: string;
   synced: number;
@@ -611,6 +649,7 @@ export interface SourceSyncResult {
   scripts?: number;
   apps: number;
   generatedAt?: string | null;
+  changes?: SourceSyncChanges;
 }
 
 export interface ClockUpcomingItem {

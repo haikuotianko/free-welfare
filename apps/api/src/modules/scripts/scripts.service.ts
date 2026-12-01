@@ -87,6 +87,46 @@ function assertSafeKey(key: string): string {
   return key;
 }
 
+type SyncScriptStatus = 'added' | 'updated' | 'status_changed' | 'removed' | 'unchanged';
+
+type SyncScriptChange = {
+  filePath: string;
+  name: string;
+  enabled: boolean;
+  installedEnabled: boolean | null;
+  status: SyncScriptStatus;
+};
+
+type SyncAppChange = {
+  key: string;
+  name: string;
+  appId: string;
+  iconUrl: string | null;
+  version: string;
+  installedVersion: string | null;
+  siteId: string | null;
+  status: 'new' | 'updated';
+  scripts: SyncScriptChange[];
+};
+
+type InstalledSiteForSync = {
+  id: string;
+  key: string;
+  name: string;
+  appId: string;
+  description: string;
+  iconUrl: string | null;
+  pointsName: string;
+  metadata: unknown;
+  scripts: Array<{
+    filePath: string;
+    name: string;
+    description: string;
+    enabled: boolean;
+    capabilities: string[];
+  }>;
+};
+
 @Injectable()
 export class ScriptsService {
   constructor(private readonly prisma: PrismaService) {}
@@ -165,6 +205,130 @@ export class ScriptsService {
     }
   }
 
+  private buildChanges(
+    sourceApps: z.infer<typeof indexAppSchema>[],
+    installedSites: InstalledSiteForSync[],
+    beforeApps: Array<{ key: string; version: string; manifest: unknown }>,
+  ): { newApps: SyncAppChange[]; updatedApps: SyncAppChange[] } {
+    const siteByKey = new Map(installedSites.map((site) => [site.key, site]));
+    const beforeByKey = new Map(beforeApps.map((app) => [app.key, app]));
+    const newApps: SyncAppChange[] = [];
+    const updatedApps: SyncAppChange[] = [];
+
+    const sameCapabilities = (left: string[], right: string[]) => {
+      const a = [...new Set(left)].sort();
+      const b = [...new Set(right)].sort();
+      return a.length === b.length && a.every((item, index) => item === b[index]);
+    };
+
+    for (const item of sourceApps) {
+      const key = String(item.key);
+      const site = siteByKey.get(key);
+      const before = beforeByKey.get(key);
+      const sourceScripts = Array.isArray(item.scripts) ? item.scripts : [];
+      const installedScripts = site?.scripts ?? [];
+      const installedByPath = new Map(
+        installedScripts.map((script) => [script.filePath, script]),
+      );
+
+      const scripts: SyncScriptChange[] = [];
+      for (const script of sourceScripts) {
+        const filePath = String(script.file_path ?? '');
+        const installed = installedByPath.get(filePath);
+        const sourceEnabled = Boolean(script.enabled);
+        if (!installed) {
+          scripts.push({
+            filePath,
+            name: script.name,
+            enabled: sourceEnabled,
+            installedEnabled: null,
+            status: 'added',
+          });
+          continue;
+        }
+        if (installed.enabled !== sourceEnabled) {
+          scripts.push({
+            filePath,
+            name: script.name,
+            enabled: sourceEnabled,
+            installedEnabled: installed.enabled,
+            status: 'status_changed',
+          });
+          continue;
+        }
+        const changed =
+          installed.name !== script.name ||
+          installed.description !== (script.description || '') ||
+          !sameCapabilities(installed.capabilities, script.capabilities || []);
+        scripts.push({
+          filePath,
+          name: script.name,
+          enabled: sourceEnabled,
+          installedEnabled: installed.enabled,
+          status: changed ? 'updated' : 'unchanged',
+        });
+      }
+
+      for (const installed of installedScripts) {
+        if (!sourceScripts.some((script) => String(script.file_path ?? '') === installed.filePath)) {
+          scripts.push({
+            filePath: installed.filePath,
+            name: installed.name,
+            enabled: false,
+            installedEnabled: installed.enabled,
+            status: 'removed',
+          });
+        }
+      }
+
+      const installedVersion =
+        site && site.metadata && typeof site.metadata === 'object'
+          ? String((site.metadata as Record<string, unknown>).sourceVersion || '')
+          : '';
+      const appMetaChanged =
+        !site ||
+        site.name !== item.name ||
+        site.appId !== (item.appId || item.app_id || '') ||
+        site.description !== (item.description || '') ||
+        (site.iconUrl || null) !== (item.icon_url || null) ||
+        site.pointsName !== (item.points_name || '积分') ||
+        Boolean(installedVersion && installedVersion !== (item.version || '')) ||
+        (before ? JSON.stringify(before.manifest) !== JSON.stringify(item) : false);
+      const scriptChanged = scripts.some((script) => script.status !== 'unchanged');
+
+      if (!site) {
+        newApps.push({
+          key,
+          name: item.name,
+          appId: item.appId || item.app_id || '',
+          iconUrl: item.icon_url || null,
+          version: item.version || '',
+          installedVersion: null,
+          siteId: null,
+          status: 'new',
+          scripts,
+        });
+        continue;
+      }
+
+      if (appMetaChanged || scriptChanged) {
+        updatedApps.push({
+          key,
+          name: item.name,
+          appId: item.appId || item.app_id || '',
+          iconUrl: item.icon_url || null,
+          version: item.version || '',
+          installedVersion: installedVersion || null,
+          siteId: site.id,
+          status: 'updated',
+          scripts,
+        });
+      }
+    }
+
+    return { newApps, updatedApps };
+  }
+
   async syncSource(id: string) {
     const source = await this.prisma.client.scriptSource.findUnique({ where: { id } });
     if (!source) throw new AppError('not_found', '订阅源不存在', 404);
@@ -181,6 +345,37 @@ export class ScriptsService {
         throw new Error('index.json 不是合法 JSON');
       }
       const parsed = indexSchema.parse(raw);
+      const beforeApps = await this.prisma.client.sourceApp.findMany({
+        where: { sourceId: source.id },
+        select: { key: true, version: true, manifest: true },
+      });
+      const installedSites = await this.prisma.client.site.findMany({
+        where: { key: { in: parsed.apps.map((item) => item.key) } },
+        select: {
+          id: true,
+          key: true,
+          name: true,
+          appId: true,
+          description: true,
+          iconUrl: true,
+          pointsName: true,
+          metadata: true,
+          scripts: {
+            select: {
+              filePath: true,
+              name: true,
+              description: true,
+              enabled: true,
+              capabilities: true,
+            },
+          },
+        },
+      });
+      const changes = this.buildChanges(
+        parsed.apps,
+        installedSites as InstalledSiteForSync[],
+        beforeApps,
+      );
 
       let synced = 0;
       for (const item of parsed.scripts) {
@@ -342,6 +537,7 @@ export class ScriptsService {
         scripts: synced + appScripts,
         apps: parsed.apps.length,
         generatedAt: parsed.generated_at ?? null,
+        changes,
       };
     } catch (error) {
       const message = error instanceof Error ? error.message : String(error);

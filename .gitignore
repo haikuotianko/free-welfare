@@ -44,3 +44,5 @@ analysis/packages/*/fixtures/*
 !analysis/packages/*/fixtures/*.example.json
 analysis/packages/*/screenshots/*
 !analysis/packages/*/screenshots/.gitkeep
+analysis/packages/unpack-summary.json
+analysis/tools/unpack/config/

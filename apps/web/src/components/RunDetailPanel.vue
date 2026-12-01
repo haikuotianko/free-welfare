@@ -39,6 +39,13 @@ function manualAction(run: Run) {
   return typeof action === 'string' ? action : '';
 }
 
+function canRegister(run: Run) {
+  const scripts = run.site?.scripts ?? [];
+  return scripts.some(
+    (script) => script.filePath === 'register.js' || script.capabilities.includes('register'),
+  );
+}
+
 function formatTime(value?: string | null) {
   if (!value) return '—';
   return new Date(value).toLocaleString('zh-CN', { hour12: false });
@@ -85,12 +92,12 @@ function pretty(value: unknown) {
       </div>
       <div v-if="props.actions !== false" class="flex shrink-0 flex-wrap items-center gap-2">
         <button
-          v-if="manualAction(run) === 'register'"
+          v-if="manualAction(run) === 'register' && canRegister(run)"
           class="btn-primary !px-3 !py-1.5"
           :disabled="actioning"
           @click="emit('action', run, 'register')"
         >
-          <UserPlus class="h-3.5 w-3.5" /> {{ actioning ? '提交中…' : '一键注册' }}
+          <UserPlus class="h-3.5 w-3.5" /> {{ actioning ? '提交中…' : (run.site?.registrationMode === 'form' ? '填写表单注册' : '一键注册') }}
         </button>
         <button class="btn-ghost !px-3 !py-1.5" :disabled="retrying" @click="emit('retry', run)">
           <RotateCcw class="h-3.5 w-3.5" :class="{ 'animate-spin': retrying }" /> 重跑

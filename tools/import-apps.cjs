@@ -19,7 +19,7 @@
  *   "appId": "wx...",
  *   "pointsName": "积分",
  *   "description": "",
- *   "registrationMode": "unknown | none | auto | one_click | manual",
+ *   "registrationMode": "unknown | none | auto | one_click | form | manual",
  *   "registrationNote": "",
  *   "rootUrls": ["api.example.com"],
  *   "scripts": [

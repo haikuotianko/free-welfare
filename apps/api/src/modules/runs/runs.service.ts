@@ -39,20 +39,7 @@ export class RunsService {
     const run = await this.prisma.client.run.findUnique({
       where: { id },
       include: {
-        task: {
-          include: {
-            binding: {
-              include: {
-                site: true,
-                siteAccount: { include: { wechatAccount: true } },
-                script: true,
-              },
-            },
-          },
-        },
-        siteScript: true,
-        site: true,
-        siteAccount: { include: { wechatAccount: true } },
+        ...runInclude,
         logs: { orderBy: { ts: 'asc' } },
       },
     });
@@ -79,7 +66,8 @@ export class RunsService {
       throw new AppError('run_not_actionable', '这条运行记录不能执行操作', 400);
     }
 
-    // 注册已独立成脚本时，优先运行应用的「注册」脚本，而不是重跑签到脚本。
+    // 注册已独立成脚本时，只运行应用的「注册」脚本；没有注册脚本就明确报错，
+    // 不能再回退重跑签到脚本伪装成注册。
     if (input.action === 'register') {
       const registerScript = await this.prisma.client.siteScript.findFirst({
         where: {
@@ -90,13 +78,22 @@ export class RunsService {
         orderBy: { createdAt: 'asc' },
         select: { id: true },
       });
-      if (registerScript) {
-        return this.queue.enqueue({
-          siteScriptId: registerScript.id,
-          siteId: run.siteId,
-          siteAccountId: run.siteAccountId,
-        });
+      if (!registerScript) {
+        throw new AppError(
+          'register_script_missing',
+          '该应用还没有启用的注册脚本，不能执行一键注册',
+          400,
+        );
       }
+      return this.queue.enqueue({
+        siteScriptId: registerScript.id,
+        siteId: run.siteId,
+        siteAccountId: run.siteAccountId,
+        input: {
+          action: input.action,
+          ...(input.input ?? {}),
+        } as Prisma.InputJsonValue,
+      });
     }
 
     return this.queue.enqueue({

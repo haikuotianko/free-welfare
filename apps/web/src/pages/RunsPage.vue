@@ -220,8 +220,21 @@ async function submitAction(run: Run, action: string, input?: Record<string, str
     const body = input && Object.keys(input).length > 0 ? { action, input } : { action };
     const created = await api.post<Run>(`/runs/${run.id}/action`, body);
     notice.value = queueTicketText(created.queue);
+    let result = created;
+    const deadline = Date.now() + 90_000;
+    while (Date.now() < deadline) {
+      await new Promise((resolve) => setTimeout(resolve, 1200));
+      result = await api.get<Run>(`/runs/${created.id}`);
+      if (!['starting', 'queued', 'running'].includes(result.status)) break;
+    }
     await load();
-    await select(created, false);
+    await select(result, false);
+    const details = runActionDetails(result);
+    if (action === 'register' && details.fields.length > 0) {
+      actionModalRun.value = result;
+      actionModalFields.value = details.fields;
+      actionModalOpen.value = true;
+    }
   } catch (e) {
     error.value = e instanceof Error ? e.message : '操作失败';
   } finally {

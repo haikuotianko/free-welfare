@@ -14,6 +14,7 @@
 - **自托管**：Docker Compose，ARM64/amd64；不做公开注册的 SaaS。
 - **YYB 集成**：同步微信账号/状态，取 `wx.login` code，失效引导重扫。
 - **应用管理**：一个应用多个功能脚本；支持应用内脚本文件、参数、cron、环境变量和脚本模式。
+- **注册方式**：自动注册、一键注册、填写表单注册；注册脚本可返回 `formSchema`，前端弹表单后通过 `ctx.input` 继续；支持 `sex` / `birthday` 等通用环境变量和 YYB 微信头像/昵称。
 - **一功能一脚本**：登录/签到/积分/商品/兑换独立；公共模块（auth/catalog/http）复用。
 - **应用商店**：订阅多个应用源，统一搜索、下载、更新应用脚本；下载后在应用详情配置环境变量、账号、cron 和测试。
 - **平台时间**：顶部本地时间 + 自动/手动校时；下个脚本倒计时，点击展开按时间排序的应用运行列表，Worker 调度使用同一时间偏移。
@@ -98,7 +99,9 @@ deploy/       Docker/Compose/Caddy/Windows/macOS/Linux/native
 | [22 应用商店与应用源](docs/22-app-store.md) | 应用源格式、应用包、下载/更新、本机源 |
 | [23 平台时间与下个任务倒计时](docs/23-platform-clock.md) | 本地时间、自动/手动校时、下次运行倒计时 |
 | [24 账号表单与活动资料](docs/24-account-forms.md) | 表单模板、账号真实数据、活动资料 |
+| [25 应用注册状态](docs/25-registration-status.md) | 自动/表单/手动注册状态、阻塞清单 |
 | [26 部署方式](docs/26-deployment.md) | Docker、Windows、macOS、NAS、npm、systemd |
+| [27 注册批量执行与表单注册](docs/27-registration-batch.md) | 批量脚本、formSchema、通用注册资料、当前阻塞 |
 | [文档索引](docs/README.md) | 全部文档入口 |
 | [小程序分析](analysis/README.md) | 解包工具、分析包模板、案例文档 |
 | [官网源码](site/index.html) | GitHub Pages 静态官网 |

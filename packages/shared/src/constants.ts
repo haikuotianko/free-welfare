@@ -25,6 +25,7 @@ export const REGISTRATION_MODES = [
   'none',
   'auto',
   'one_click',
+  'form',
   'manual',
 ] as const;
 export type RegistrationMode = (typeof REGISTRATION_MODES)[number];

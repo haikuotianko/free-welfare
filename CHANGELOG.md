@@ -1,12 +1,22 @@
 # Changelog
 
-## Unreleased
+## 0.2.0 - 2026-12-01
 
 ### Added
 
+- 新增注册方式「填写表单注册」（`registrationMode=form`）：注册脚本可通过 `ctx.manualRequired` 的 `details.formSchema` 声明必填字段，账号页和运行详情页会弹出已有 `ActionFormModal`，提交值通过 `ctx.input` 传给下一次注册 Run。支持 `text / tel / number / textarea / select / checkbox`，只展示必填字段。
+- 新增注册通用资料约定：应用环境变量 `sex`（1 男 / 2 女）、`birthday`（`YYYY-MM-DD`）、`member_type`、`purchaser_type` 等；脚本按 `ctx.input → ctx.env → 默认值` 读取。需要微信头像/昵称时使用 YYB `operateWxData(webapi_getuserinfo)`。
+- 新增批量注册执行脚本 `tools/run-registration-batch.cjs`：遍历全部应用，优先执行启用中的注册脚本，没有注册脚本时回退签到一次；支持 `--register-only`、`--site`、`--limit`、`--dry-run`、`--no-bind`、超时/重试/间隔等参数。结果写入 `data/reports/registration-batch-<timestamp>.json`，不会把失败记为成功。
+- 新 AppID 批量替换：`szgc` 更新为 `wx020209beec4251e0`（未来荟）、`ykb_all` 更新为 `wx973abe16617bcb41`（新包签到实测成功）、`rrk` 更新为 `wxf906d2ade27aaf00`（红人通告）、`wx_midea` 更新为 `wx49a622805968d156`（美的Midea）。对应新包已解包并写入 `analysis/packages/<key>/unpacked`；`szgc`、`rrk`、`wx_midea` 的旧脚本待按新包重写。另识别到 4 个不在当前清单里的新包（收小二、海信商城、小邮有约、充电平台），保存在 `analysis/packages/_recent/`。剩余无缓存应用降为 `jyxe`、`xzyy`、`ydyc`、`yuexihui` 4 个。
+- 新增批量解包脚本 `analysis/tools/unpack/unpack-cached-apps.cjs`：按 `data/apps/<key>/app.json` 的 `appId` 扫描本机微信缓存，复制全部 `.wxapkg` 到 `analysis/packages/<key>/raw/` 并调用 KillWxapkg 解包；支持 `--keys`、`--limit`、`--force`、`--dry-run`，每个应用写 `unpack.log`，汇总写 `unpack-summary.json`。本机缓存的 97 个应用中已解包 96 个；`wb` 使用 `extract-wxapkg.cjs` 绕过非标准 JSON，`txdt` 按用户要求取消。
+- 新注册实测成功：`aierxinxuan`（手机号 code + registerKey）、`babycare`（`wxMinaBind` 绑定 encryptedData/iv）、`bqs`（`login/phone` 绑定手机号）、`qutaoka`（登录自动注册）、`smgc`（`getBaseInfo` + `getPhoneInfo`）、`hlyili`（`/auth/account/register`）、`hlzj`（`GetDecryptMobile` + `WxaRegister`）、`stokke`（`register/decrypt/phone` + `register/user/init`）、`zippo`（`/api/users/phone` + `register_member`）、`xchy`（`mobileAuthenticate` + `userRegisterByToken`）；十个应用注册后签到均验证通过，签到脚本已启用并补充「未注册 → 一键注册」提示。
+- 拆分/补齐独立注册脚本：`maopu`、`ajier`、`baimazhixuan` 已用 `l` 实测注册成功；`baimazhixuan` 使用表单注册。`guyu`、`tmj`、`mobil`、`fafa`、`mfd`、`mcyp`、`zhanma`、`qmsd` 等已解包并定位接口，但分别被手机号授权会话、ULP 登录、HTTP 400、Turing Shield、CJY 签名、`f1safe` 或分包缺失阻塞，注册脚本保留并记录失败原因，不伪造成功。
+- 修复注册操作链路：`/api/v1/runs/:id/action` 现在会把 `input` 传给注册脚本；没有启用注册脚本时返回 `register_script_missing`，不再回退重跑签到脚本；运行详情接口补充 `site.scripts`，账户概览补充 `signIn.canRegister` / `registerScriptId`，前端只在存在启用注册脚本时显示注册按钮，并区分「一键注册」和「填写表单注册」。
+- 应用列表注册方式筛选、应用详情下拉和应用标签新增「填写表单注册」；`packages/shared` 的 `REGISTRATION_MODES` 同步增加 `form`。
+- 文档：新增 [27 注册批量执行与表单注册](docs/27-registration-batch.md)，更新 [25 应用注册状态](docs/25-registration-status.md)、README、文档索引、脚本开发指南、脚手架状态和 API 设计中的 `form` 注册方式。
 - 一键注册独立成应用脚本：爱裹旧衣回收、臭宝乐园新增「注册」脚本，可直接在应用详情的应用脚本里运行测试；签到脚本发现未注册时提示运行「注册」脚本，运行详情的「一键注册」按钮也会改为提交该应用的注册脚本。同时修复运行详情里「重跑」「一键注册」按钮被布尔 prop 默认值隐藏的问题。
 - 应用详情运行脚本时优先使用顶部当前账号；当前账号还没绑定到该应用时会先用站内确认弹窗提示，用户确认后才绑定并运行，不再误用其他账号或直接自动绑定；当前账号在该应用里被停用时，会提示到账号页启用。停用账号不会出现在运行账号选择里，避免误用已停用账号提交运行。
-- 应用页新增按注册方式筛选：未确认、无需注册、自动注册、一键注册、手动注册。
+- 应用页新增按注册方式筛选：未确认、无需注册、自动注册、一键注册、填写表单注册、手动注册。
 - 手机端底部导航精简为「首页、账号、运行、我的、更多」，其余菜单收进「更多」底部弹窗。
 - 微信账号支持自定义别名：在账号配置弹窗里填写，留空则使用 YYB 返回的名称；别名会显示在账号卡片、顶部账号选择器、运行/订单/日志等位置。新增迁移 `20261124074342_add_wechat_account_alias`。
 - 账号页：多账号卡片在手机端改为横向滚动；新增每个微信账号的「不启用」Switch 开关，停用后自动计划和手动运行都会跳过，停用账号在列表中排在启用账号之后；移除账号卡片和应用详情里的「设为当前」按钮，保留顶部账号选择器用于总览、运行、商品、兑换记录等页面筛选；停用账号不会出现在顶部账号选择器里，已选中的账号被停用时自动回到「全部账号」。

@@ -264,6 +264,14 @@ throw ctx.manualRequired('需要补充注册信息', {
 
 支持的字段类型：`text`、`tel`、`number`、`textarea`、`select`、`checkbox`；`options` 用于 `select`，`defaultValue`、`placeholder`、`note` 可选。
 
+注册建议：
+
+- 优先拆成独立的 `register.js`，不要把所有注册逻辑塞在签到脚本里；
+- 表单只列必填字段，非必填字段用默认值或环境变量；
+- 常用资料使用环境变量 `sex`（1 男 / 2 女）、`birthday`（`YYYY-MM-DD`）、`member_type`、`purchaser_type`；
+- 需要微信头像/昵称时，用 `ctx.yyb.operateWxData({ api_name: 'webapi_getuserinfo' })` 获取；
+- 完整流程和批量脚本见 [27 注册批量执行与表单注册](27-registration-batch.md)。
+
 ## 6. 常用能力
 
 ### 6.1 缓存

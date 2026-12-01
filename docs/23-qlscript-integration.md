@@ -33,12 +33,12 @@
 | `bydhy` | 比亚迪海洋 | `wxf62054ec313d6f53` | `bydhy.js` | ✅ 签到 |
 | `aiguo` | 爱裹旧衣回收 | `wx4ff260333d3c5ddd` | `aiguo.js` | ✅ 签到/积分/一键注册 |
 | `skyworth` | 创维会员中心 | `wxff438d3c60c63fb6` | `skyworth.js` | ✅ 签到/积分/RSA |
-| `babycare` | Babycare | `wxab5642d7bced2dcc` | `babycare.js` | ✅ 签到；401 待查 |
+| `babycare` | Babycare | `wxab5642d7bced2dcc` | `babycare.js` | ✅ 签到/注册（`wxMinaBind` 手机号绑定） |
 | `feihe` | 飞鹤会员 | `wx4205ec55b793245e` | `feihe.js` | ✅ 签到（新版 sign/getSignInfo 接口） |
 | `hrj` | 好人家 | `wx160c589739c6f8b0` | `hrj.js` | ✅ 签到；账号资格待查 |
 | `bluedash` | BLUE DASH 布鲁大师 | `wx73555499305578f8` | `bluedash.js` | ✅ 签到/积分 |
 | `casetify` | CASETiFY | `wxd0c71d6bf928a416` | `casetify.js` | ✅ 签到 |
-| `hlyili` | 活力伊利 | `wx06af0ef532292cd3` | `hlyili.js` | ✅ 签到/积分 |
+| `hlyili` | 活力伊利 | `wx06af0ef532292cd3` | `hlyili.js` | ✅ 签到/积分/注册 |
 | `ddyx` | 铛铛一下 | `wxe378d2d7636c180e` | `ddyx.js` | ✅ 签到（红包） |
 | `gyjj` | 国乐酱酒 | `wxeff120e4d11594c0` | `gyjj.js` | ✅ 签到/积分/商品 12 |
 | `gujiajiaju` | 顾家家居 | `wx0770280d160f09fe` | `gujiajiaju.js` | ✅ 签到/积分（自动注册） |
@@ -62,10 +62,10 @@
 | `wx_xlxyh` | 骁龙骁友会 | `wx026c06df6adc5d06` | `wx_xlxyh.js` | ✅ 签到/任务（+10 芯动值） |
 | `zbs` | 植白说 | `wx6b6c5243359fe265` | `zbs.js` | ✅ 签到/积分/商品 9（7 商品 + 2 券） |
 | `zhanma` | 战马能量星球 | `wx94dca6ef07a54c55` | `zhanma.js` | ✅ 182 版缓存登录 `skey`，签到/任务成功 |
-| `bqs` | 倍轻松 BREO | `wx61457400e4212cec` | `bqs.js` / `BREO.py` | ⏸ 登录返回 uid=null，需激活会员 |
+| `bqs` | 倍轻松 BREO | `wx61457400e4212cec` | `bqs.js` / `BREO.py` | ✅ 注册/签到（`login/phone` 绑定手机号） |
 | `fafa` | 发发藏宝洞 | `wxd15ddc3916302f35` | `fafa.js` | ⏸ 有包；注册接口返回“微信版本过低”，需真实手机号授权 |
 | `parkson` | 呼啦圈 Parkson | `wx89a714fb03b61b99` | `parkson.js` | ⏸ 登录成功，手机号注册接口 400 |
-| `lieer` | 烈儿宝贝 | `wxf98a118ca21bbf5f` | `lieer.js` | ⏸ 登录成功，手机号注册接口 400 |
+| `lieer` | 烈儿宝贝 | `wxf98a118ca21bbf5f` | `lieer.js` | ⏸ 已重新解包；`registerOrBindUser` 返回 400「当前微信版本过低」 |
 | `haier` | 海尔智家 | `wxe24b2f1f4e378891` | `haier.js` | ⏸ 有包；只支持短信注册，需先在小程序注册 |
 | `jingyoujia` | 劲友家 | `wx10bc773e0851aedd` | `jingyoujia.js` | ⏸ 登录成功，当前无签到活动 |
 | `jyxe` | 旧衣小二 | `wx426d52c8130b8559` | `jyxe.js` | ✅ 签到成功（AppID 已按脚本修正） |
@@ -75,19 +75,19 @@
 | `mxbc` | 蜜雪冰城 | `wx7696c66d2245d107` | `mxbc.js` | ⏸ 青龙模式已接入，需账号/应用环境变量 `MXBC_ACCESS_TOKEN`（App 抓包） |
 | `nice` | 纳爱斯品质生活 | `wx231879a144b5879e` | `nice.js` | ✅ 手机号授权注册；签到 +5 积分 |
 | `qmsd` | 全棉时代 | `wxdfcaa44b1aa891a7` | `qmsd.js` / `quanmianshidai.py` | ⏸ bind=no，需先注册/绑定会员 |
-| `stokke` | stokke | `wxe232c36aaca3dc1a` | `stokke.js` | ⏸ 登录返回 register/无 token，需注册 |
+| `stokke` | stokke | `wxe232c36aaca3dc1a` | `stokke.js` | ✅ 注册/每日签到（+10） |
 | `tslj` | 谢瑞麟 | `wx439d0e0cc6742818` | `tslj.js` | ✅ 手机号授权注册；签到 +5 积分 |
 | `wb` | 花生帮粉丝俱乐部 | `wx841a8e9e6972a9a6` | `wb.js` | ✅ 签到 +20 能量；浏览任务 3 个 |
 | `yingshujufeng` | 影视飓风 | `wx92782ef90ebc836d` | `yingshujufeng.js` | ⏸ 登录/积分通，签到需手机号授权 |
-| `ykb_all` | 盈客宝电玩 | `wxf133aa0a4f191ffc` | `ykb_all.js` | ✅ 签到（signed=false，收益卡信息缺失） |
-| `wx_midea` | 美的会员 | `wx03925a39ca94b161` | `wx_midea.js` | ⏸ Cookie 手动配置，脚本默认停用 |
+| `ykb_all` | 盈客宝电玩 | `wx973abe16617bcb41` | `ykb_all.js` | ✅ 新包签到成功 |
+| `wx_midea` | 美的Midea | `wx49a622805968d156` | `wx_midea.js` | ⏸ 新包已解包，原 Cookie 脚本待重写 |
 | `nxdc` | 奈雪 | `wxab7430e6e8b9a4ab` | `nxdc.js` | ✅ 签到 |
 | `rytyn` | 认养一头牛 | `wx0408f3f20d769a2f` | `rytyn.js` | ✅ 签到/积分（+3） |
 | `wrn` | 薇诺娜 | `wx250394ab3f680bfa` | `wrn.js` | ✅ 签到 |
 | `jdbclub` | 加多宝Club | `wx8371875e443e177f` | `jdbclub.js` | ✅ 手机号注册；签到成功 |
-| `hlzj` | 海澜之家 | `wx315431cc3b5e930f` | `hlzj.js` | ⏸ 已找到新版包 `wx3c0de42fb467063e`，待接入 |
+| `hlzj` | 海澜之家 | `wx315431cc3b5e930f` | `hlzj.js` | ✅ 注册/签到（`GetDecryptMobile` + `WxaRegister`） |
 | `mcyp` | 名创优品 | `wx2a212470bade49bf` | `mcyp.js` | ⏸ 账号未注册，需人工注册 |
-| `zippo` | zippo会员 | `wxaa75ffd8c2d75da7` | `zippo.js` | ✅ 签到成功 |
+| `zippo` | zippo会员 | `wxaa75ffd8c2d75da7` | `zippo.js` | ✅ 注册/签到（`register_member`） |
 | `xmsq` | 小米社区 | `wx240a4a764023c444` | `xmsq.js` | ✅ 首次登录用 YYB `operateWxData(webapi_getuserinfo)` 取资料密文，签到成功 |
 | `camel` | 骆驼 CAMEL | `wxa82836302320ca29` | `camel.js` | ⏸ 有赞签到要求手机号授权 |
 | `hisense_aijia` | 海信爱家 | `wxf488d623a17cd7b5` | `hisense_aijia.js` | ✅ 手机号授权登录；签到 +5 积分 |
@@ -95,14 +95,14 @@
 | `thyc` | 途虎养车 | `wx27d20205249c56a3` | `thyc.js` | ⏸ 登录提示需绑定手机号 |
 | `oppo` | OPPO | `wxe705c556754a1de2` | `oppo.js` | ✅ 签到（已签，积分 2） |
 | `rio` | RIO 微醺俱乐部 | `wx225b10f204323da5` | `rio.js` | ✅ 签到（今日已签） |
-| `qutaoka` | 趣淘卡 | `wx479a4a95ec031d79` | `qutaoka.js` | ⏸ 登录返回请求参数错误 |
-| `maopu` | 毛铺草本酒 | `wxefd0fe341e06b815` | `maopu.js` | ⏸ 签到要求先完善个人信息 |
+| `qutaoka` | 趣淘卡 | `wx479a4a95ec031d79` | `qutaoka.js` | ✅ 登录自动注册/签到（+10 分） |
+| `maopu` | 毛铺草本酒 | `wxefd0fe341e06b815` | `maopu.js` | ✅ 注册/签到 |
 | `mobil` | 美孚臻享俱乐部 | `wx46f9572cac706c22` | `mobil.js` | ⏸ 需完善会员资料（need_improve_user_info=1） |
 | `mscxh` | 玛氏宠享会 | `wxd96d7e6249780c6a` | `mscxh.js` | ⏸ 签到要求先授权/注册 |
-| `jtc` | 捷停车 | `wx24b70f0ad2a9a89a` | `jtc.js` | ✅ 签到（今日已签） |
+| `jtc` | 捷停车 | `wx24b70f0ad2a9a89a` | `jtc.js` | ⏸ 登录 token 无 userId；手机号注册/登录需短信验证码 |
 | `jlc` | 嘉立创 | `wx6c7b851c877dba42` | `jlc.js` | ⏸ 需先绑定嘉立创账号 |
 | `jsb` | 杰士邦会员中心 | `wxacda8953c4c431bc` | `jsb.js` | ✅ 新版有赞店铺已接入，签到成功 |
-| `xchy` | 携程会员 | `wx0e6ed4f51db9d078` | `xchy.js` | ✅ 签到成功，积分 +8 |
+| `xchy` | 携程会员 | `wx0e6ed4f51db9d078` | `xchy.js` | ✅ 注册/签到（`userRegisterByToken`，+2） |
 | `xiaodangjia` | 小铛家 | `wx7f5bc6f204abc629` | `xiaodangjia.js` | ⏸ 25 版手机号授权登录仍返回系统繁忙 |
 | `xzyy` | 小紫有约 | `wx3db193ecdebd3fea` | `xzyy.js` | ⏸ YYB 取码连续 HTTP 502 |
 | `wanjiale` | 万家乐会员俱乐部 | `wx07b7a339bb2cf065` | `wanjiale.js` | ⏸ 需先在小程序注册会员 |
@@ -111,14 +111,14 @@
 | `sf` | 顺丰速运 | `wxd4185d00bf7e08ac` | `sf.js` | ✅ 最新签到接口已对齐，签到成功 |
 | `txdt` | 腾讯地图 | `wx7643d5f831302ab0` | `txdt.js` | ✅ 签到（今日已签，金币 20） |
 | `wph` | 唯品会 | `wxe9714e742209d35f` | `wph.js` | ⏸ 未绑定唯品会账户 |
-| `rrk` | 红人库 | `wx44356198837c0121` | `rrk.js` | ⏸ 商户无在用的签到实例 |
+| `rrk` | 红人通告（原红人库） | `wxf906d2ade27aaf00` | `rrk.js` | ⏸ 新包已解包，待重写签到脚本 |
 | `shanyi` | 善羿科技 | `wxc59eee06736849e8` | `shanyi.js` | ⏸ 设备已绑定其他账号 |
 | `sinsin` | sinsin | `wxdc40acf03fc92e6f` | `sinsin.js` | ⏸ 签到要求手机号授权 |
 | `txq` | 汤星奇 | `wx9bb6d5ac457bd69d` | `txq.js` | ⏸ 签到活动已结束（statusFlag=2） |
 | `wzy` | 喂自由 | `wx75813e4a771649e5` | `wzy.js` | ⏸ 官方每日签到活动已结束 |
 | `ydyc` | 优点云创 | `wx96eb3beaea480465` | `ydyc.js` | ✅ 今日已签到，积分 22500 |
 | `smgc` | 上美广场 | `wxd63e2335d44317ea` | `smgc.js` | ✅ 新版单商场接口已接入，签到成功 |
-| `szgc` | 深圳春茧未来荟 | `wx6b10d95e92283e1c` | `szgc.js` | ⏸ 服务端要求 legacy TLS |
+| `szgc` | 未来荟（深圳春茧） | `wx020209beec4251e0` | `szgc.js` | ⏸ 新包已解包，原 ABP 脚本待重写 |
 | `trsj` | 甜润世界 | `wx210e40a77dbe7a27` | `trsj.js` | ⏸ 101 版登录正常，签到要求先绑定手机号；500/502 已加重试 |
 | `aierxinxuan` | 爱儿心选 | `wx1fb666a33da7ac88` | `sign-in.js` | ✅ 164 版；WAF 路径绕过后签到成功 |
 | `malawangzi` | 麻辣王子 | `wxe8189d7d692db172` | `sign-in.js` | ✅ 6 版数云互动；活动 7475 签到成功 |
@@ -138,7 +138,7 @@
 - **`musi` 慕思**：最新包 253。补到 `POST /user/wechatlogin/userreg` 和 `POST /member/wechatlogin/registered`；`userreg` 能创建用户并返回手机号/token，但 `registered` 返回 `101 未登录/请重新登录获取授权`，`selectuserinfo` 仍为空，保持停用。
 - **`parkson` 呼啦圈**：最新包 43。注册仍用 `PUT /user/registerOrBindUser` 的 legacy `encryptedData/ivStr`；YYB 授权数据仍返回 HTTP 400，保持停用。
 - **`kangshifu` 康师傅**：最新包 908。登录仍只返回 `data.member`、不返回 token；手机号流程依赖未缓存的 `shop` 分包，保持停用。
-- **`bqs`、`qmsd`、`lieer`、`stokke`**：本轮微信搜索打开的结果 AppID 与清单不一致，未拿到目标主包，仍需用正确名称/结果索引补抓。
+- **`bqs`、`qmsd`、`stokke`**：均已重新解包；`bqs`、`stokke` 注册/签到实测成功，`qmsd` 仍未见手机号注册入口。**`lieer`** 已解包但注册仍被“微信版本过低”阻塞。
 
 ## 4. 注册/授权阻塞
 
@@ -201,7 +201,7 @@
 
 ## 7. 下一步
 
-- 继续补抓 `bqs`、`qmsd`、`lieer`、`stokke` 的最新主包（本轮搜索结果 AppID 不一致），并复查 `kangshifu` 的 `shop` 分包。
+- `lieer` 已解包，注册接口仍被“微信版本过低”阻塞；下一步排查注册版本校验或改用真实客户端。其余无缓存应用需先在微信打开一次后再解包。
 - 继续排查 `mxbc` 签到接口的服务端版本限制、`musi` 注册 token 作用域问题；`parkson`/`fafa`/`dks` 需要真实客户端手机号授权。
 - 再按 README 顺序抓包/接入其余应用；同名应用统一用 AppID 校验。
 - 每个应用至少保证：登录、签到/任务、积分；有商品接口的补 `products.js`，有兑换接口的补 `exchange.js`。

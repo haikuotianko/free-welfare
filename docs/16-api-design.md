@@ -130,7 +130,7 @@ GET /api/v1/runs?limit=20&cursor=...&status=failed&siteId=1
 | GET/PUT | `/api/v1/sites/:id/script-files/content` | 读取 / 写入脚本文件 |
 | DELETE | `/api/v1/sites/:id/script-files` | 删除脚本文件 |
 
-应用注册信息通过 `Site.registrationMode` 和 `Site.registrationNote` 记录；`registrationMode` 取值 `unknown / none / auto / one_click / manual`，随 `GET /sites` 和 `PATCH /sites/:id` 返回/更新。
+应用注册信息通过 `Site.registrationMode` 和 `Site.registrationNote` 记录；`registrationMode` 取值 `unknown / none / auto / one_click / form / manual`，随 `GET /sites` 和 `PATCH /sites/:id` 返回/更新。
 | GET | `/api/v1/sites/:id/points` | 积分汇总 |
 | GET | `/api/v1/sites/:id/products` | 商品 |
 | GET | `/api/v1/sites/:id/activities` | 活动 |

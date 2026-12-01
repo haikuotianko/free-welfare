@@ -81,6 +81,6 @@ export class AppStoreController {
   @Post('apps/:id/update')
   update(@Param('id') id: string, @Body() body: unknown) {
     const input = parseInput(installSchema, body ?? {});
-    return this.store.update(id, input.bindAll);
+    return this.store.update(id, input.bindAll, input.enableScripts);
   }
 }

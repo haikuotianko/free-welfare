@@ -556,8 +556,8 @@ export class AppStoreService {
     };
   }
 
-  update(id: string, bindAll = false) {
-    return this.install(id, bindAll, true);
+  update(id: string, bindAll = false, enableScripts = false) {
+    return this.install(id, bindAll, true, enableScripts);
   }
 
   private async loadFiles(

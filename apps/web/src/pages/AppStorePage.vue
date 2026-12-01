@@ -14,6 +14,7 @@ import {
 import {
   api,
   type AppSource,
+  type SourceSyncChanges,
   type SourceSyncResult,
   type StoreApp,
   type StoreInstallResult,
@@ -30,9 +31,12 @@ const message = ref('');
 const search = ref('');
 const sourceFilter = ref('');
 const installedFilter = ref<'all' | 'installed' | 'available'>('all');
-const bindAll = ref(false);
-const enableScripts = ref(false);
 const busy = ref<Record<string, string>>({});
+const syncOpen = ref(false);
+const syncSourceName = ref('');
+const syncChanges = ref<SourceSyncChanges | null>(null);
+const syncSelected = ref<Record<string, boolean>>({});
+const applyingSync = ref(false);
 const page = ref(1);
 const pageSize = 12;
 const showSourceForm = ref(false);
@@ -86,6 +90,96 @@ const filtered = computed(() => {
 const pagedApps = computed(() =>
   filtered.value.slice((page.value - 1) * pageSize, page.value * pageSize),
 );
+
+const syncNewApps = computed(() => syncChanges.value?.newApps ?? []);
+const syncUpdatedApps = computed(() => syncChanges.value?.updatedApps ?? []);
+const syncApps = computed(() => [...syncNewApps.value, ...syncUpdatedApps.value]);
+const selectedSyncApps = computed(() =>
+  syncApps.value.filter((app) => syncSelected.value[app.key]),
+);
+const newGroupChecked = computed(
+  () =>
+    syncNewApps.value.length > 0 &&
+    syncNewApps.value.every((app) => syncSelected.value[app.key]),
+);
+const updatedGroupChecked = computed(
+  () =>
+    syncUpdatedApps.value.length > 0 &&
+    syncUpdatedApps.value.every((app) => syncSelected.value[app.key]),
+);
+
+function toggleSyncGroup(apps: { key: string }[], checked: boolean) {
+  const next = { ...syncSelected.value };
+  for (const app of apps) next[app.key] = checked;
+  syncSelected.value = next;
+}
+
+function onSyncGroupChange(apps: { key: string }[], event: Event) {
+  toggleSyncGroup(apps, (event.target as HTMLInputElement).checked);
+}
+
+function scriptStatusLabel(status: string) {
+  switch (status) {
+    case 'added':
+      return '新增脚本';
+    case 'updated':
+      return '脚本更新';
+    case 'status_changed':
+      return '状态变化';
+    case 'removed':
+      return '源已移除';
+    default:
+      return '未变化';
+  }
+}
+
+function scriptStatusClass(status: string) {
+  if (status === 'added') return 'bg-emerald-50 text-emerald-700 dark:bg-emerald-950/40 dark:text-emerald-200';
+  if (status === 'updated') return 'bg-blue-50 text-blue-700 dark:bg-blue-950/40 dark:text-blue-200';
+  if (status === 'status_changed') return 'bg-amber-50 text-amber-700 dark:bg-amber-950/40 dark:text-amber-200';
+  if (status === 'removed') return 'bg-red-50 text-red-700 dark:bg-red-950/40 dark:text-red-200';
+  return 'bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-300';
+}
+
+function openSyncModal(result: SourceSyncResult, sourceName: string) {
+  const changes = result.changes ?? { newApps: [], updatedApps: [] };
+  if (changes.newApps.length === 0 && changes.updatedApps.length === 0) {
+    message.value = '应用源已是最新，没有需要同步的应用';
+    return;
+  }
+  syncChanges.value = changes;
+  syncSourceName.value = sourceName;
+  const selected: Record<string, boolean> = {};
+  for (const app of [...changes.newApps, ...changes.updatedApps]) selected[app.key] = true;
+  syncSelected.value = selected;
+  syncOpen.value = true;
+}
+
+async function applySelectedSync() {
+  const targets = selectedSyncApps.value;
+  if (targets.length === 0 || applyingSync.value) return;
+  applyingSync.value = true;
+  error.value = '';
+  let done = 0;
+  try {
+    for (const change of targets) {
+      const app = apps.value.find((item) => item.key === change.key);
+      if (!app) continue;
+      await api.post<StoreInstallResult>(
+        `/app-store/apps/${app.id}/${change.status === 'new' ? 'install' : 'update'}`,
+        { bindAll: false, enableScripts: true },
+      );
+      done += 1;
+    }
+    syncOpen.value = false;
+    message.value = `已同步 ${done} 个应用；已绑定账号和原有脚本启用状态保持不变`;
+    await load();
+  } catch (e) {
+    error.value = e instanceof Error ? e.message : '同步应用失败';
+  } finally {
+    applyingSync.value = false;
+  }
+}
 
 watch([search, sourceFilter, installedFilter], () => {
   page.value = 1;
@@ -163,6 +257,7 @@ async function syncSource(source: AppSource) {
     );
     message.value = `「${source.name}」已同步：${result.apps} 个应用、${result.scripts ?? result.synced} 个脚本`;
     await load();
+    openSyncModal(result, source.name);
   } catch (e) {
     error.value = e instanceof Error ? e.message : '同步失败';
   } finally {
@@ -194,12 +289,12 @@ async function installApp(app: StoreApp, update = false) {
   try {
     const result = await api.post<StoreInstallResult>(
       `/app-store/apps/${app.id}/${update ? 'update' : 'install'}`,
-      { bindAll: bindAll.value, enableScripts: enableScripts.value },
+      { bindAll: false, enableScripts: true },
     );
     lastSite.value = { id: result.site.id, name: result.site.name };
     message.value = update
       ? `「${app.name}」已更新：${result.files.length} 个文件`
-      : `「${app.name}」已下载：${result.scripts} 个脚本${result.bound ? `，绑定 ${result.bound} 个账号` : ''}${enableScripts.value ? '，脚本已启用' : ''}`;
+      : `「${app.name}」已下载：${result.scripts} 个脚本`;
     await load();
   } catch (e) {
     error.value = e instanceof Error ? e.message : '下载失败';
@@ -331,14 +426,6 @@ onMounted(load);
           <option value="installed">已下载</option>
           <option value="available">未下载</option>
         </select>
-        <label class="flex items-center gap-1.5 text-xs text-slate-500">
-          <input v-model="bindAll" type="checkbox" class="h-3.5 w-3.5" />
-          下载后绑定所有账号
-        </label>
-        <label class="flex items-center gap-1.5 text-xs text-slate-500">
-          <input v-model="enableScripts" type="checkbox" class="h-3.5 w-3.5" />
-          下载后启用脚本
-        </label>
         <button class="btn-ghost !px-3 !py-1.5" :disabled="loading" @click="load">
           <RefreshCw class="h-4 w-4" :class="{ 'animate-spin': loading }" /> 刷新
         </button>
@@ -421,6 +508,139 @@ onMounted(load);
       </div>
       <Pagination :page="page" :total="filtered.length" :page-size="pageSize" unit="个应用" @update:page="page = $event" />
       </template>
+    </div>
+
+    <div
+      v-if="syncOpen"
+      class="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/50 p-4"
+      @click.self="syncOpen = false"
+    >
+      <div class="flex max-h-[88vh] w-full max-w-3xl flex-col overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-2xl dark:border-slate-800 dark:bg-slate-900">
+        <header class="flex items-start justify-between gap-4 border-b border-slate-200 px-5 py-4 dark:border-slate-800">
+          <div>
+            <h3 class="text-base font-semibold">同步应用源</h3>
+            <p class="mt-1 text-xs text-slate-500">
+              {{ syncSourceName }} · 勾选后下载脚本；已绑定账号和原有脚本启用状态保持不变
+            </p>
+          </div>
+          <button class="btn-ghost !px-3 !py-1.5" type="button" @click="syncOpen = false">关闭</button>
+        </header>
+
+        <div class="min-h-0 flex-1 space-y-5 overflow-y-auto px-5 py-4">
+          <section v-if="syncNewApps.length" class="space-y-2">
+            <label class="flex items-center gap-2 text-sm font-medium">
+              <input
+                type="checkbox"
+                class="h-4 w-4"
+                :checked="newGroupChecked"
+                @change="onSyncGroupChange(syncNewApps, $event)"
+              />
+              新增应用
+              <span class="chip bg-emerald-50 text-emerald-700 dark:bg-emerald-950/40 dark:text-emerald-200">{{ syncNewApps.length }}</span>
+            </label>
+            <div class="space-y-2">
+              <div
+                v-for="app in syncNewApps"
+                :key="app.key"
+                class="rounded-xl border border-slate-200 p-3 dark:border-slate-800"
+              >
+                <div class="flex items-start gap-3">
+                  <input v-model="syncSelected[app.key]" type="checkbox" class="mt-1 h-4 w-4" />
+                  <div class="flex h-10 w-10 shrink-0 items-center justify-center overflow-hidden rounded-xl bg-slate-100 text-sm font-semibold text-slate-500 dark:bg-slate-800 dark:text-slate-300">
+                    <img v-if="app.iconUrl" :src="app.iconUrl" alt="" class="h-full w-full object-cover" />
+                    <span v-else>{{ app.name.slice(0, 1) }}</span>
+                  </div>
+                  <div class="min-w-0 flex-1">
+                    <div class="flex flex-wrap items-center gap-2">
+                      <span class="text-sm font-medium">{{ app.name }}</span>
+                      <span class="chip bg-emerald-50 text-emerald-700 dark:bg-emerald-950/40 dark:text-emerald-200">新增</span>
+                      <span class="text-[11px] text-slate-400">{{ app.appId }}</span>
+                    </div>
+                    <div v-if="app.scripts.length" class="mt-2 space-y-1">
+                      <div
+                        v-for="script in app.scripts"
+                        :key="script.filePath"
+                        class="flex flex-wrap items-center gap-2 text-xs"
+                      >
+                        <span class="font-mono text-slate-600 dark:text-slate-300">{{ script.name }}</span>
+                        <span class="chip" :class="scriptStatusClass(script.status)">{{ scriptStatusLabel(script.status) }}</span>
+                        <span class="text-slate-400">{{ script.enabled ? '源启用' : '源禁用' }}</span>
+                      </div>
+                    </div>
+                    <p v-else class="mt-2 text-xs text-slate-400">没有脚本</p>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </section>
+
+          <section v-if="syncUpdatedApps.length" class="space-y-2">
+            <label class="flex items-center gap-2 text-sm font-medium">
+              <input
+                type="checkbox"
+                class="h-4 w-4"
+                :checked="updatedGroupChecked"
+                @change="onSyncGroupChange(syncUpdatedApps, $event)"
+              />
+              更新应用
+              <span class="chip bg-blue-50 text-blue-700 dark:bg-blue-950/40 dark:text-blue-200">{{ syncUpdatedApps.length }}</span>
+            </label>
+            <div class="space-y-2">
+              <div
+                v-for="app in syncUpdatedApps"
+                :key="app.key"
+                class="rounded-xl border border-slate-200 p-3 dark:border-slate-800"
+              >
+                <div class="flex items-start gap-3">
+                  <input v-model="syncSelected[app.key]" type="checkbox" class="mt-1 h-4 w-4" />
+                  <div class="flex h-10 w-10 shrink-0 items-center justify-center overflow-hidden rounded-xl bg-slate-100 text-sm font-semibold text-slate-500 dark:bg-slate-800 dark:text-slate-300">
+                    <img v-if="app.iconUrl" :src="app.iconUrl" alt="" class="h-full w-full object-cover" />
+                    <span v-else>{{ app.name.slice(0, 1) }}</span>
+                  </div>
+                  <div class="min-w-0 flex-1">
+                    <div class="flex flex-wrap items-center gap-2">
+                      <span class="text-sm font-medium">{{ app.name }}</span>
+                      <span class="chip bg-blue-50 text-blue-700 dark:bg-blue-950/40 dark:text-blue-200">更新</span>
+                      <span class="text-[11px] text-slate-400">{{ app.appId }}</span>
+                      <span v-if="app.version" class="text-[11px] text-slate-400">{{ app.installedVersion || '—' }} → {{ app.version }}</span>
+                    </div>
+                    <div v-if="app.scripts.length" class="mt-2 space-y-1">
+                      <div
+                        v-for="script in app.scripts"
+                        :key="script.filePath"
+                        class="flex flex-wrap items-center gap-2 text-xs"
+                      >
+                        <span class="font-mono text-slate-600 dark:text-slate-300">{{ script.name }}</span>
+                        <span class="chip" :class="scriptStatusClass(script.status)">{{ scriptStatusLabel(script.status) }}</span>
+                        <span v-if="script.status === 'status_changed'" class="text-slate-400">
+                          源{{ script.enabled ? '启用' : '禁用' }} / 本地{{ script.installedEnabled ? '启用' : '禁用（保留）' }}
+                        </span>
+                        <span v-else class="text-slate-400">{{ script.enabled ? '源启用' : '源禁用' }}</span>
+                      </div>
+                    </div>
+                    <p v-else class="mt-2 text-xs text-slate-400">应用信息有更新，没有脚本变化</p>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </section>
+        </div>
+
+        <footer class="flex flex-wrap items-center justify-between gap-3 border-t border-slate-200 px-5 py-4 dark:border-slate-800">
+          <span class="text-xs text-slate-500">已选 {{ selectedSyncApps.length }} 个应用</span>
+          <div class="flex gap-2">
+            <button class="btn-ghost !px-3 !py-1.5" type="button" :disabled="applyingSync" @click="syncOpen = false">取消</button>
+            <button
+              class="btn-primary !px-3 !py-1.5"
+              type="button"
+              :disabled="applyingSync || selectedSyncApps.length === 0"
+              @click="applySelectedSync"
+            >
+              {{ applyingSync ? '同步中…' : '一键同步' }}
+            </button>
+          </div>
+        </footer>
+      </div>
     </div>
   </div>
 </template>

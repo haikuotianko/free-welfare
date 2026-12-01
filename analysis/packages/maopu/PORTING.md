@@ -66,8 +66,11 @@ isource = md5(code + "DI9ynKTdfWqF")[0:16] + md5(code + itime + "DI9ynKTdfWqF")[
 
 ## 注册 / 积分 / 商品
 
-- 注册：原脚本没有注册/补资料接口。签到返回 `code == -1000`（“完善个人信息后才能参与”）时，抛
-  `ctx.manualRequired(message, { details: { action: 'register' } })`，提示先在小程序完善个人信息（手机号等）。
+- 注册：已解包主包、`_pages_member_`、`_pages_memberNew_` 三个 wxapkg，注册/补资料接口确认如下：
+  - `POST /api/FlanUser/mobileUpdateByCode`，body `{ code }`，微信手机号授权 code 换手机号；
+  - `POST /api/FlanUser/drakCheck3UserinfoDetails`，查询待完善资料；
+  - `POST /api/FlanUser/drakCheck3UserinfoCreate`，提交 `name` / `gender` / `birthday` / `mobile` / `avatar` 等资料。
+  已新增 `data/apps/maopu/scripts/register.js`：登录 → 手机号授权 → `mobileUpdateByCode` → 校验签到状态；若仍返回 `-1000`，补默认资料（生日 `2000-01-01`、性别男）后再次校验。
 - 积分：`/api/FlanSignInDaily/mains` 的 `data.user.point`；签到后再次查询并用最新余额调用
   `ctx.points.sync({ balance, estimated: false })`。签到响应里的 `data.point` / `data.points` 记入 `metrics.earned`。
 - `products.js`：未新增。原脚本没有商品/优惠券列表接口，也没有积分商城调用，未猜路径。
@@ -75,11 +78,13 @@ isource = md5(code + "DI9ynKTdfWqF")[0:16] + md5(code + itime + "DI9ynKTdfWqF")[
 ## 当前状态 / 验证
 
 - `node --check data/apps/maopu/scripts/sign-in.js` 通过。
-- 本地 mock 覆盖：登录、登录请求体签名、签到签名头、签到成功、今日已签、缓存 token、`-1000` 转人工、积分同步。
-- 未连接真实 YYB / 毛铺服务端联调；签名算法按原脚本逐字保留。
+- `node --check data/apps/maopu/scripts/register.js` 通过。
+- 已用测试号 `l` 真实执行注册：`mobileUpdateByCode` 绑定手机号成功，注册后签到状态接口返回正常，积分 0，昵称 `会员73806734`。
+- 本次手机号绑定后不需要额外补资料；`drakCheck3UserinfoCreate` 作为 `-1000` 时的兜底保留。
+- 重复执行会先检查签到状态，已注册时返回“账号已注册，无需重复注册”。
 
 ## 阻塞 / 风险
 
-1. 测试号登录后服务端可能自动建会员但资料不完整（`mobile` 为 null），签到仍会返回 `-1000`；需要在微信小程序内补手机号等资料，脚本不代填、不代过手机号授权。
+1. 若账号在绑定手机号后仍返回 `-1000`，会尝试提交默认资料；头像使用小程序公开图片兜底，若服务端强校验头像/姓名，可能仍失败。
 2. 签到签名依赖服务端 `apptime` 与请求时间一致；若服务器时钟窗口很窄，可能出现签名校验失败，脚本不做本地时钟校正。
-3. 未执行 `pnpm import:apps`，未写数据库，未做微信 UI 自动化。
+3. 已通过平台导入脚本写库；未做微信 UI 自动化。

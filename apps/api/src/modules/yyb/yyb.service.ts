@@ -273,15 +273,23 @@ export class YybService {
                 appId: true,
                 iconUrl: true,
                 pointsName: true,
+                registrationMode: true,
                 scripts: {
                   where: {
-                    OR: [{ filePath: 'sign-in.js' }, { capabilities: { has: 'sign_in' } }],
+                    OR: [
+                      { filePath: 'sign-in.js' },
+                      { capabilities: { has: 'sign_in' } },
+                      { filePath: 'register.js' },
+                      { capabilities: { has: 'register' } },
+                    ],
                   },
                   orderBy: { createdAt: 'asc' },
                   select: {
                     id: true,
                     name: true,
                     cron: true,
+                    filePath: true,
+                    capabilities: true,
                     nextRunAt: true,
                     lastRunAt: true,
                     enabled: true,
@@ -412,11 +420,17 @@ export class YybService {
           else if (run.status === 'succeeded') signInStatus = runDate === today ? 'done' : 'pending';
           else signInStatus = 'failed';
         }
+        const isSignIn = (item: { filePath: string; capabilities: string[] }) =>
+          item.filePath === 'sign-in.js' || item.capabilities.includes('sign_in');
+        const isRegister = (item: { filePath: string; capabilities: string[] }) =>
+          item.filePath === 'register.js' || item.capabilities.includes('register');
         const signScript =
-          siteAccount.site.scripts.find((item) => item.enabled && item.cron) ??
-          siteAccount.site.scripts.find((item) => item.cron) ??
+          siteAccount.site.scripts.find((item) => item.enabled && isSignIn(item)) ??
+          siteAccount.site.scripts.find((item) => isSignIn(item)) ??
           siteAccount.site.scripts[0] ??
           null;
+        const registerScript =
+          siteAccount.site.scripts.find((item) => item.enabled && isRegister(item)) ?? null;
         return {
           ...siteAccount,
           runStats: statsBySiteAccount.get(siteAccount.id) ?? emptyStats(),
@@ -427,6 +441,8 @@ export class YybService {
             message: summary?.message ?? run?.errorMessage ?? null,
             errorCode: run?.errorCode ?? null,
             action: summary?.details?.action ?? null,
+            canRegister: Boolean(registerScript),
+            registerScriptId: registerScript?.id ?? null,
             schedule: signScript
               ? {
                   scriptId: signScript.id,

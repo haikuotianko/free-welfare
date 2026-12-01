@@ -1,6 +1,8 @@
 # 文档索引
 
 > 通用文档里的示例统一使用“示例应用 / `api.example.com` / 积分”，不绑定具体应用；[02 微信自动化调研](02-wechat-automation-research.md)、[08 三福脚本规格](08-sanf-adapter.md) 和 `analysis/packages/sanf/` 是三福案例文档，保留真实接口细节。
+>
+> 最近更新（2026-11-27）：新增「填写表单注册」、批量注册执行脚本和注册阻塞清单，见 [27 注册批量执行与表单注册](27-registration-batch.md) 与 [25 应用注册状态](25-registration-status.md)。
 
 ## 总设计
 
@@ -33,6 +35,7 @@
 - [24 账号表单与活动资料](24-account-forms.md)
 - [25 应用注册状态与手动注册清单](25-registration-status.md)
 - [26 部署方式](26-deployment.md) — Windows、NAS/Docker 一键安装、macOS/Linux、npm
+- [27 注册批量执行与表单注册](27-registration-batch.md) — 批量脚本、formSchema、通用注册资料、当前阻塞
 
 ## 工程与开源
 

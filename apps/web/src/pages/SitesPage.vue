@@ -34,6 +34,7 @@ const registrationFilterOptions = [
   { value: 'none', label: '无需注册' },
   { value: 'auto', label: '自动注册' },
   { value: 'one_click', label: '一键注册' },
+  { value: 'form', label: '填写表单注册' },
   { value: 'manual', label: '手动注册' },
 ];
 

@@ -80,7 +80,7 @@ pnpm import:apps -- --bind-all
 | `xchy` | 携程会员 | `wx0e6ed4f51db9d078` | 积分 | `24 7,19 * * *` | 已接入（签到） |
 | `txdt` | 腾讯地图 | `wx7643d5f831302ab0` | 金币 | `18 8 * * *` | 已接入（签到） |
 | `ydyc` | 优点云创 | `wx96eb3beaea480465` | 积分 | `24 8 * * *` | 已接入（签到） |
-| `babycare` | Babycare | `wxab5642d7bced2dcc` | 积分 | `41 8 * * *` | 接口验证失败 |
+| `babycare` | Babycare | `wxab5642d7bced2dcc` | 积分 | `41 8 * * *` | 已接入（注册/手机号绑定 + 签到） |
 | `feihe` | 飞鹤会员 | `wx4205ec55b793245e` | 积分 | `30 8 * * *` | 已接入（新版签到接口） |
 | `hrj` | 好人家 | `wx160c589739c6f8b0` | 积分 | `36 8 * * *` | 账号不符合条件 |
 | `skyworth` | 创维会员中心 | `wxff438d3c60c63fb6` | 维豆 | `38 8 * * *` | 已接入 |
@@ -89,7 +89,6 @@ pnpm import:apps -- --bind-all
 
 | 应用 | 原因 | 下一步 |
 | --- | --- | --- |
-| `babycare` | 登录成功，签到状态接口返回 `401 验证失败` | 检查账号是否注册/接口是否变更，必要时抓包更新 |
 | `hrj` | 登录成功，签到接口返回“用户不符合签到条件” | 检查账号是否满足活动条件 |
 
 ## 4. 解包进度
@@ -119,7 +118,7 @@ pnpm import:apps -- --bind-all
 | `gujiajiaju` | 306 | 已解包；手机号自动注册、签到、积分已接入 |
 | `haitian` | 817 | 已解包；手机号登录、签到、积分、积分商品已接入 |
 | `qqhyjlb` | 550 | 已解包；手机号自动注册、签到、积分、积分商品已接入 |
-| `babycare` / `bydhy` | — | 本机未找到 wxapkg，需要先在微信打开一次 |
+| `babycare` / `bydhy` | 556 / 159 | 已解包；Babycare 已补注册脚本，Bydhy 已接入签到 |
 
 解包产物在 `analysis/packages/<key>/unpacked/`，默认不提交。
 
@@ -142,7 +141,10 @@ pnpm import:apps -- --bind-all
 | `haitian` | `sign-in.js`、`products.js` | 手机号授权登录、签到、积分、积分商品同步 |
 | `qqhyjlb` | `sign-in.js`、`products.js` | 手机号自动注册、签到、积分、积分商品同步 |
 | `aiguo` | `sign-in.js` | 签到/积分已启用；未注册时显示“一键注册”，用户点击后使用 YYB 手机号授权注册 |
-| `babycare`、`bydhy`、`feihe` | `sign-in.js` | 账号/资格/接口问题，积分待确认 |
+| `babycare` | `sign-in.js`、`register.js` | 微信登录、手机号绑定注册、签到；已实测 |
+| `bydhy` | `sign-in.js` | 登录、签到；积分待确认 |
+| `hlyili`、`hlzj`、`bqs`、`smgc`、`aierxinxuan` | `sign-in.js`、`register.js` | 注册与签到已用 `l` 实测；详见 [27 注册批量执行](27-registration-batch.md) |
+| `qutaoka` | `sign-in.js` | 登录自动注册、签到；已实测 +10 分 |
 
 ## 6. 迁移约定
 

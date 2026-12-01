@@ -14,6 +14,14 @@ export const runInclude = {
     },
   },
   siteScript: true,
-  site: true,
+  site: {
+    include: {
+      scripts: {
+        where: { enabled: true },
+        select: { id: true, filePath: true, capabilities: true },
+        orderBy: { createdAt: 'asc' },
+      },
+    },
+  },
   siteAccount: { include: { wechatAccount: true } },
 } satisfies Prisma.RunInclude;

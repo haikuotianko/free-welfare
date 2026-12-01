@@ -860,6 +860,14 @@ async function submitRegister(runId: string, input?: Record<string, string>) {
       if (!['starting', 'queued', 'running'].includes(result.status)) break;
     }
     await accountStore.load();
+    const details = runActionDetails(result);
+    if (details.fields.length > 0) {
+      registrationRunId.value = result.id;
+      registrationFields.value = details.fields;
+      registrationModalOpen.value = true;
+      error.value = '';
+      return;
+    }
     if (result.status === 'succeeded') {
       message.value = '一键注册完成，账号状态已更新';
     } else {
@@ -1213,13 +1221,13 @@ onUnmounted(() => {
                     {{ signInLabel(siteAccount.signIn.status) }}
                   </button>
                   <button
-                    v-if="siteAccount.signIn.action === 'register' && siteAccount.signIn.runId"
+                    v-if="siteAccount.signIn.action === 'register' && siteAccount.signIn.runId && siteAccount.signIn.canRegister"
                     class="chip bg-brand-50 text-brand-700 transition hover:opacity-80 disabled:opacity-50 dark:bg-brand-900/30 dark:text-brand-100"
                     :disabled="registeringRunId === siteAccount.signIn.runId"
                     @click="registerRun(siteAccount.signIn.runId)"
                   >
                     <UserPlus class="mr-1 h-3 w-3" />
-                    {{ registeringRunId === siteAccount.signIn.runId ? '注册中…' : '一键注册' }}
+                    {{ registeringRunId === siteAccount.signIn.runId ? '注册中…' : (siteAccount.site.registrationMode === 'form' ? '填写表单注册' : '一键注册') }}
                   </button>
                   <span
                     v-if="siteAccount.disabled"

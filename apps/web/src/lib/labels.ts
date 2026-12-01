@@ -35,11 +35,12 @@ export const registrationModeLabels: Record<string, string> = {
   none: '无需注册',
   auto: '自动注册',
   one_click: '支持一键注册',
+  form: '填写表单注册',
   manual: '需手动注册',
 };
 
 export function registrationModeClass(mode: string): string {
-  if (mode === 'auto' || mode === 'one_click' || mode === 'none') {
+  if (mode === 'auto' || mode === 'one_click' || mode === 'form' || mode === 'none') {
     return 'bg-emerald-50 text-emerald-700 dark:bg-emerald-950/40 dark:text-emerald-200';
   }
   if (mode === 'manual') {

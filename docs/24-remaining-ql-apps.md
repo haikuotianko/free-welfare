@@ -22,7 +22,7 @@
 | `fxh.js` | `wxdc0171c19d8ff575` | 一汽丰田丰享汇 |
 | `gac.js` | `wxd8a42d1c0c59c15d` | 广汽丰田新能源签到 |
 | `hisense_aijia.js` | `wxf488d623a17cd7b5` | 海信爱家 ✅ 已接入 |
-| `hlzj.js` | `wx315431cc3b5e930f` | 海澜之家签到 ⏸ 已找到新版包 `wx3c0de42fb467063e`，待按新包接入 |
+| `hlzj.js` | `wx315431cc3b5e930f` | 海澜之家签到 ✅ 注册/签到已接入 |
 | `hougongfang.js` | `wx5dd1e38d5312e70b` | 厚工坊 |
 | `hxek.js` | `wxa1f1fa3785a47c7d` | demogic会员 |
 | `jdbclub.js` | `wx8371875e443e177f` | 加多宝Club签到 ✅ 已接入 |
@@ -41,9 +41,9 @@
 | `ldxq.js` | `wxa61a45f180dec800` | 绿动新球签到 |
 | `lmf.js` | `wx6fcde446296d9588` | 绿蜜蜂签到 |
 | `lthwy.js` | `wx3d2bdbf67041d80e` | 骆驼户外运动城签到 |
-| `maopu.js` | `wxefd0fe341e06b815` | 毛铺草本荟 ⏸ 需完善个人信息 |
+| `maopu.js` | `wxefd0fe341e06b815` | 毛铺草本荟 ✅ 注册/签到已接入 |
 | `mcyp.js` | `wx2a212470bade49bf` | 名创优品签到 ⏸ 账号未注册 |
-| `mdhy.js` | `wx49a622805968d156` | 美的会员签到 |
+| `mdhy.js` | `wx49a622805968d156` | 美的Midea 新包已解包 ⏸ 待重写签到脚本 |
 | `mdxtn.js` | `wx33856a6b31431c6e` | 美的小天鹅 |
 | `mengxiangjia.js` | `wx696605f7e70c1e24` | 梦想家TSE微信小程序签到 |
 | `mifengjingxishe.js` | `wx3aa848f81dfa0967` | 蜜蜂惊喜社微信小程序签到 |
@@ -59,11 +59,11 @@
 | `pddgy-公众号版.js` | `wx839691cce7c102bb` | 拼多多果园公众号版 |
 | `pddgy.js` | `wx32540bd863b27570` | 拼多多果园签到 |
 | `qianjinjiankang.js` | `wxf5a93358ebb65e29` | 千金健康生活微信小程序签到 |
-| `qutaoka.js` | `wx479a4a95ec031d79` | 趣淘卡 ⏸ 登录参数错误 |
+| `qutaoka.js` | `wx479a4a95ec031d79` | 趣淘卡 ✅ 登录自动注册/签到已接入 |
 | `quwa_jxyx.js` | `wxddaa0832e6acc5f1` | 趣蛙/匠心优选 |
 | `qyqd.js` | `wx958515f1809b73c0` | 期云积签兑 |
 | `rio.js` | `wx225b10f204323da5` | RIO微醺俱乐部 ✅ 已接入 |
-| `rrk.js` | `wx44356198837c0121` | 红人库签到 ⏸ 无在用签到实例 |
+| `rrk.js` | `wxf906d2ade27aaf00` | 红人通告（原红人库）新包已解包 ⏸ 待重写签到脚本 |
 | `rytyn.js` | `wx0408f3f20d769a2f` | 认养一头牛签到 ✅ 已接入 |
 | `sanf.js` | `wxfe13a2a5df88b058` | 三福会员签到 |
 | `sf.js` | `wxd4185d00bf7e08ac` | 顺丰速运签到 ✅ 最新签到接口已对齐，签到成功 |
@@ -72,7 +72,7 @@
 | `shengongshe.js` | `wx63d70210fcc108fd` | 申工社 |
 | `sinsin.js` | `wxdc40acf03fc92e6f` | sinsin微信小程序签到 ⏸ 需手机号授权 |
 | `smgc.js` | `wxd63e2335d44317ea` | 上美广场签到 ✅ 新版单商场接口已接入，签到成功 |
-| `szgc.js` | `wx6b10d95e92283e1c` | 深圳春茧未来荟签到 ⏸ legacy TLS |
+| `szgc.js` | `wx020209beec4251e0` | 未来荟（深圳春茧）新包已解包 ⏸ 待重写签到脚本 |
 | `tclx_lc.js` | `wx336dcaf6a1ecf632` | 同程旅行里程签到 ✅ 已接入 |
 | `thyc.js` | `wx27d20205249c56a3` | 途虎养车签到 ⏸ 需绑定手机号 |
 | `tjg.js` | `wx7829675630d0305e` | 天机观签到 |
@@ -91,6 +91,7 @@
 | `xmsq.js` | `wx240a4a764023c444` | 小米社区签到 ✅ 已接入（YYB `webapi_getuserinfo` 取首登票据） |
 | `xzyy.js` | `wx3db193ecdebd3fea` | 小紫有约签到 ⏸ YYB 取码 502 |
 | `ydyc.js` | `wx96eb3beaea480465` | 优点云创 ✅ 已接入 |
+| `ykb_all.js` | `wx973abe16617bcb41` | 盈客宝电玩新包已解包，签到实测成功 |
 | `yichengtong.js` | `wxc4eaf0fd0c97862f` | 衣城通 |
 | `yipiaoda.js` | `wx70c418a86bc52a9f` | 华润壹票达 |
 | `yjlxh.js` | `wxd606233dfaf91cae` | 伊家乐享会 |
