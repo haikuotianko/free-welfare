@@ -35,6 +35,47 @@ function matches(site: SiteOption) {
 
 const filteredAvailable = computed(() => workingAvailable.value.filter(matches));
 const filteredSubscribed = computed(() => workingSubscribed.value.filter(matches));
+const filteredAvailableIds = computed(() => filteredAvailable.value.map((site) => site.id));
+const filteredSubscribedIds = computed(() => filteredSubscribed.value.map((site) => site.id));
+const allAvailableChecked = computed(
+  () =>
+    filteredAvailableIds.value.length > 0 &&
+    filteredAvailableIds.value.every((id) => selectedAvailable.value.includes(id)),
+);
+const availableIndeterminate = computed(() => {
+  const checked = filteredAvailableIds.value.filter((id) =>
+    selectedAvailable.value.includes(id),
+  ).length;
+  return checked > 0 && checked < filteredAvailableIds.value.length;
+});
+const allSubscribedChecked = computed(
+  () =>
+    filteredSubscribedIds.value.length > 0 &&
+    filteredSubscribedIds.value.every((id) => selectedSubscribed.value.includes(id)),
+);
+const subscribedIndeterminate = computed(() => {
+  const checked = filteredSubscribedIds.value.filter((id) =>
+    selectedSubscribed.value.includes(id),
+  ).length;
+  return checked > 0 && checked < filteredSubscribedIds.value.length;
+});
+
+function toggleAll(type: 'available' | 'subscribed', checked: boolean) {
+  const ids = type === 'available' ? filteredAvailableIds.value : filteredSubscribedIds.value;
+  const target = type === 'available' ? selectedAvailable : selectedSubscribed;
+  const visible = new Set(ids);
+  target.value = checked
+    ? [...new Set([...target.value, ...ids])]
+    : target.value.filter((id) => !visible.has(id));
+}
+
+function onToggleAllAvailable(event: Event) {
+  toggleAll('available', (event.target as HTMLInputElement).checked);
+}
+
+function onToggleAllSubscribed(event: Event) {
+  toggleAll('subscribed', (event.target as HTMLInputElement).checked);
+}
 
 const currentSubscribedIds = computed(() => new Set(workingSubscribed.value.map((site) => site.id)));
 const addCount = computed(
@@ -152,7 +193,20 @@ useEscapeClose(close);
           <section class="flex min-h-0 flex-col overflow-hidden rounded-xl border border-slate-200 dark:border-slate-700">
             <div class="flex items-center justify-between gap-2 border-b border-slate-100 bg-slate-50/70 px-3 py-2 text-xs dark:border-slate-800 dark:bg-slate-800/50">
               <span class="font-medium">可添加</span>
-              <span class="text-slate-500">{{ filteredAvailable.length }} / {{ workingAvailable.length }}</span>
+              <div class="flex items-center gap-2">
+                <label class="flex cursor-pointer select-none items-center gap-1 text-slate-500">
+                  <input
+                    type="checkbox"
+                    class="h-3.5 w-3.5 accent-brand-600"
+                    :checked="allAvailableChecked"
+                    :indeterminate.prop="availableIndeterminate"
+                    :disabled="filteredAvailable.length === 0"
+                    @change="onToggleAllAvailable"
+                  />
+                  全选
+                </label>
+                <span class="tabular-nums text-slate-500">{{ filteredAvailable.length }} / {{ workingAvailable.length }}</span>
+              </div>
             </div>
             <div class="max-h-[38vh] min-h-40 overflow-y-auto p-1.5 md:max-h-[48vh]">
               <label
@@ -204,7 +258,20 @@ useEscapeClose(close);
           <section class="flex min-h-0 flex-col overflow-hidden rounded-xl border border-slate-200 dark:border-slate-700">
             <div class="flex items-center justify-between gap-2 border-b border-slate-100 bg-slate-50/70 px-3 py-2 text-xs dark:border-slate-800 dark:bg-slate-800/50">
               <span class="font-medium">已订阅</span>
-              <span class="text-slate-500">{{ filteredSubscribed.length }} / {{ workingSubscribed.length }}</span>
+              <div class="flex items-center gap-2">
+                <label class="flex cursor-pointer select-none items-center gap-1 text-slate-500">
+                  <input
+                    type="checkbox"
+                    class="h-3.5 w-3.5 accent-brand-600"
+                    :checked="allSubscribedChecked"
+                    :indeterminate.prop="subscribedIndeterminate"
+                    :disabled="filteredSubscribed.length === 0"
+                    @change="onToggleAllSubscribed"
+                  />
+                  全选
+                </label>
+                <span class="tabular-nums text-slate-500">{{ filteredSubscribed.length }} / {{ workingSubscribed.length }}</span>
+              </div>
             </div>
             <div class="max-h-[38vh] min-h-40 overflow-y-auto p-1.5 md:max-h-[48vh]">
               <label

@@ -43,6 +43,47 @@ const filteredAvailableAccounts = computed(() =>
 const filteredSelectedAccounts = computed(() =>
   selectedAccounts.value.filter((account) => matchesSearch(account, searchRight.value)),
 );
+const filteredAvailableIds = computed(() =>
+  filteredAvailableAccounts.value.map((account) => account.id),
+);
+const filteredSelectedIds = computed(() =>
+  filteredSelectedAccounts.value.map((account) => account.id),
+);
+const allLeftChecked = computed(
+  () =>
+    filteredAvailableIds.value.length > 0 &&
+    filteredAvailableIds.value.every((id) => checkedLeft.value.includes(id)),
+);
+const leftIndeterminate = computed(() => {
+  const checked = filteredAvailableIds.value.filter((id) => checkedLeft.value.includes(id)).length;
+  return checked > 0 && checked < filteredAvailableIds.value.length;
+});
+const allRightChecked = computed(
+  () =>
+    filteredSelectedIds.value.length > 0 &&
+    filteredSelectedIds.value.every((id) => checkedRight.value.includes(id)),
+);
+const rightIndeterminate = computed(() => {
+  const checked = filteredSelectedIds.value.filter((id) => checkedRight.value.includes(id)).length;
+  return checked > 0 && checked < filteredSelectedIds.value.length;
+});
+
+function toggleAll(list: 'left' | 'right', checked: boolean) {
+  const ids = list === 'left' ? filteredAvailableIds.value : filteredSelectedIds.value;
+  const target = list === 'left' ? checkedLeft : checkedRight;
+  const visible = new Set(ids);
+  target.value = checked
+    ? [...new Set([...target.value, ...ids])]
+    : target.value.filter((id) => !visible.has(id));
+}
+
+function onToggleAllLeft(event: Event) {
+  toggleAll('left', (event.target as HTMLInputElement).checked);
+}
+
+function onToggleAllRight(event: Event) {
+  toggleAll('right', (event.target as HTMLInputElement).checked);
+}
 
 function toggle(list: 'left' | 'right', id: string) {
   const target = list === 'left' ? checkedLeft : checkedRight;
@@ -156,9 +197,22 @@ useEscapeClose(
 
         <div class="grid gap-3 sm:grid-cols-[1fr_auto_1fr]">
           <div class="flex min-h-56 flex-col rounded-xl border border-slate-200 dark:border-slate-800">
-            <div class="flex items-center justify-between border-b border-slate-100 px-3 py-2 text-xs text-slate-500 dark:border-slate-800">
+            <div class="flex items-center justify-between gap-2 border-b border-slate-100 px-3 py-2 text-xs text-slate-500 dark:border-slate-800">
               <span class="font-medium text-slate-700 dark:text-slate-200">可选账号</span>
-              <span>{{ availableAccounts.length }}</span>
+              <div class="flex items-center gap-2">
+                <label class="flex cursor-pointer select-none items-center gap-1">
+                  <input
+                    type="checkbox"
+                    class="h-3.5 w-3.5"
+                    :checked="allLeftChecked"
+                    :indeterminate.prop="leftIndeterminate"
+                    :disabled="filteredAvailableAccounts.length === 0"
+                    @change="onToggleAllLeft"
+                  />
+                  全选
+                </label>
+                <span class="tabular-nums">{{ availableAccounts.length }}</span>
+              </div>
             </div>
             <div class="border-b border-slate-100 p-2 dark:border-slate-800">
               <input v-model="searchLeft" class="input !py-1 text-xs" placeholder="搜索名称 / OpenID" />
@@ -210,9 +264,22 @@ useEscapeClose(
           </div>
 
           <div class="flex min-h-56 flex-col rounded-xl border border-slate-200 dark:border-slate-800">
-            <div class="flex items-center justify-between border-b border-slate-100 px-3 py-2 text-xs text-slate-500 dark:border-slate-800">
+            <div class="flex items-center justify-between gap-2 border-b border-slate-100 px-3 py-2 text-xs text-slate-500 dark:border-slate-800">
               <span class="font-medium text-slate-700 dark:text-slate-200">已绑定账号</span>
-              <span>{{ selectedAccounts.length }}</span>
+              <div class="flex items-center gap-2">
+                <label class="flex cursor-pointer select-none items-center gap-1">
+                  <input
+                    type="checkbox"
+                    class="h-3.5 w-3.5"
+                    :checked="allRightChecked"
+                    :indeterminate.prop="rightIndeterminate"
+                    :disabled="filteredSelectedAccounts.length === 0"
+                    @change="onToggleAllRight"
+                  />
+                  全选
+                </label>
+                <span class="tabular-nums">{{ selectedAccounts.length }}</span>
+              </div>
             </div>
             <div class="border-b border-slate-100 p-2 dark:border-slate-800">
               <input v-model="searchRight" class="input !py-1 text-xs" placeholder="搜索名称 / OpenID" />
