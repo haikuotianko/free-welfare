@@ -1,3 +1,8 @@
+# 数据默认保存在 Compose 文件同目录：./data 和 ./postgres。
+# 飞牛/群晖建议在 .env 用绝对路径，例如：
+#   FW_DATA_DIR=/vol1/1000/Docker/free-welfare/data
+#   FW_PG_DIR=/vol1/1000/Docker/free-welfare/postgres
+#
 # NAS / Docker Compose（预构建镜像，不需要 .env 文件）
 # 所有配置从环境变量读取；可在 NAS 的 Compose UI 里填写，或使用同目录 .env。
 #
@@ -45,7 +50,7 @@ services:
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-welfare}
       POSTGRES_DB: ${POSTGRES_DB:-welfare}
     volumes:
-      - fw-pgdata:/var/lib/postgresql/data
+      - ${FW_PG_DIR:-./postgres}:/var/lib/postgresql/data
     healthcheck:
       test: ['CMD-SHELL', 'pg_isready -U ${POSTGRES_USER:-welfare} -d ${POSTGRES_DB:-welfare}']
       interval: 5s
@@ -61,7 +66,7 @@ services:
     ports:
       - '${API_HOST_PORT:-31888}:3000'
     volumes:
-      - fw-data:/data
+      - ${FW_DATA_DIR:-./data}:/data
     networks:
       - default
       - qinglong_default
@@ -81,7 +86,7 @@ services:
       <<: *app-environment
     command: node --import ./tools/ensure-secrets.mjs apps/worker/dist/main.js
     volumes:
-      - fw-data:/data
+      - ${FW_DATA_DIR:-./data}:/data
     networks:
       - default
       - qinglong_default
@@ -91,9 +96,6 @@ services:
       api:
         condition: service_healthy
 
-volumes:
-  fw-pgdata:
-  fw-data:
 
 networks:
   qinglong_default:

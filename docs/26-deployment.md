@@ -119,7 +119,7 @@ services:
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-welfare}
       POSTGRES_DB: ${POSTGRES_DB:-welfare}
     volumes:
-      - fw-pgdata:/var/lib/postgresql/data
+      - ${FW_PG_DIR:-./postgres}:/var/lib/postgresql/data
     healthcheck:
       test: ['CMD-SHELL', 'pg_isready -U ${POSTGRES_USER:-welfare} -d ${POSTGRES_DB:-welfare}']
       interval: 5s
@@ -135,7 +135,7 @@ services:
     ports:
       - '${API_HOST_PORT:-31888}:3000'
     volumes:
-      - fw-data:/data
+      - ${FW_DATA_DIR:-./data}:/data
     networks:
       - default
       - qinglong_default
@@ -155,7 +155,7 @@ services:
       <<: *app-environment
     command: node --import ./tools/ensure-secrets.mjs apps/worker/dist/main.js
     volumes:
-      - fw-data:/data
+      - ${FW_DATA_DIR:-./data}:/data
     networks:
       - default
       - qinglong_default
@@ -165,9 +165,6 @@ services:
       api:
         condition: service_healthy
 
-volumes:
-  fw-pgdata:
-  fw-data:
 
 networks:
   qinglong_default:

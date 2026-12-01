@@ -64,7 +64,7 @@ docker compose -f deploy/compose/docker-compose.yml pull
 docker compose -f deploy/compose/docker-compose.yml up -d --no-build
 ```
 
-NAS 请使用 [`docker-compose.nas.yml`](docker-compose.nas.yml)，它不依赖仓库相对路径，使用命名卷，具体步骤见 [26 部署方式](../../docs/26-deployment.md)。
+NAS 请使用 [`docker-compose.nas.yml`](docker-compose.nas.yml)，它默认把数据绑定到 Compose 文件同目录的 `./data` 和 `./postgres`，也可以用 `FW_DATA_DIR` / `FW_PG_DIR` 指定绝对路径。具体步骤见 [26 部署方式](../../docs/26-deployment.md)。
 
 ## 端口
 
@@ -81,9 +81,11 @@ NAS 上 80/443 常被系统占用，可改成 `8080` / `8443`。`APP_PORT` 是�
 
 ## 数据与备份
 
-- `pgdata`：PostgreSQL
-- `./data/scripts`、`./data/logs`、`./data/artifacts`、`./data/uploads`
+- `./postgres`：PostgreSQL（NAS Compose 绑定目录）
+- `./data`：脚本、日志、artifacts、uploads、`secrets.env`
 - `.env`
+
+旧版 NAS Compose 使用 `fw-pgdata` / `fw-data` 命名卷，升级时先把卷内容复制到 `./postgres` 和 `./data`，不要直接删除卷。
 
 备份：
 
