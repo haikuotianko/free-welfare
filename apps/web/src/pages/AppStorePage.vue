@@ -93,6 +93,7 @@ const pagedApps = computed(() =>
 
 const syncNewApps = computed(() => syncChanges.value?.newApps ?? []);
 const syncUpdatedApps = computed(() => syncChanges.value?.updatedApps ?? []);
+const syncUnchangedApps = computed(() => syncChanges.value?.unchangedApps ?? []);
 const syncApps = computed(() => [...syncNewApps.value, ...syncUpdatedApps.value]);
 const selectedSyncApps = computed(() =>
   syncApps.value.filter((app) => syncSelected.value[app.key]),
@@ -142,8 +143,12 @@ function scriptStatusClass(status: string) {
 }
 
 function openSyncModal(result: SourceSyncResult, sourceName: string) {
-  const changes = result.changes ?? { newApps: [], updatedApps: [] };
-  if (changes.newApps.length === 0 && changes.updatedApps.length === 0) {
+  const changes = result.changes ?? { newApps: [], updatedApps: [], unchangedApps: [] };
+  if (
+    changes.newApps.length === 0 &&
+    changes.updatedApps.length === 0 &&
+    changes.unchangedApps.length === 0
+  ) {
     message.value = '应用源已是最新，没有需要同步的应用';
     return;
   }
@@ -624,10 +629,58 @@ onMounted(load);
               </div>
             </div>
           </section>
+
+          <section v-if="syncUnchangedApps.length" class="space-y-2">
+            <div class="flex flex-wrap items-center gap-2 text-sm font-medium">
+              无更新
+              <span class="chip bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-300">{{ syncUnchangedApps.length }}</span>
+              <span class="text-xs font-normal text-slate-400">不会执行同步</span>
+            </div>
+            <div class="space-y-2">
+              <div
+                v-for="app in syncUnchangedApps"
+                :key="app.key"
+                class="rounded-xl border border-slate-200 p-3 opacity-80 dark:border-slate-800"
+              >
+                <div class="flex items-start gap-3">
+                  <div class="mt-1 flex h-4 w-4 shrink-0 items-center justify-center rounded border border-slate-300 text-[10px] text-slate-400 dark:border-slate-600">—</div>
+                  <div class="flex h-10 w-10 shrink-0 items-center justify-center overflow-hidden rounded-xl bg-slate-100 text-sm font-semibold text-slate-500 dark:bg-slate-800 dark:text-slate-300">
+                    <img v-if="app.iconUrl" :src="app.iconUrl" alt="" class="h-full w-full object-cover" />
+                    <span v-else>{{ app.name.slice(0, 1) }}</span>
+                  </div>
+                  <div class="min-w-0 flex-1">
+                    <div class="flex flex-wrap items-center gap-2">
+                      <span class="text-sm font-medium">{{ app.name }}</span>
+                      <span class="chip bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-300">无更新</span>
+                      <span class="text-[11px] text-slate-400">{{ app.appId }}</span>
+                    </div>
+                    <div v-if="app.scripts.length" class="mt-2 space-y-1">
+                      <div
+                        v-for="script in app.scripts"
+                        :key="script.filePath"
+                        class="flex flex-wrap items-center gap-2 text-xs"
+                      >
+                        <span class="font-mono text-slate-600 dark:text-slate-300">{{ script.name }}</span>
+                        <span class="chip" :class="scriptStatusClass(script.status)">{{ scriptStatusLabel(script.status) }}</span>
+                        <span v-if="script.installedEnabled !== script.enabled" class="text-slate-400">
+                          源{{ script.enabled ? '启用' : '禁用' }} / 本地{{ script.installedEnabled ? '启用' : '禁用' }}（保留）
+                        </span>
+                        <span v-else class="text-slate-400">{{ script.enabled ? '启用' : '禁用' }}</span>
+                      </div>
+                    </div>
+                    <p v-else class="mt-2 text-xs text-slate-400">应用和脚本均无变化</p>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </section>
         </div>
 
         <footer class="flex flex-wrap items-center justify-between gap-3 border-t border-slate-200 px-5 py-4 dark:border-slate-800">
-          <span class="text-xs text-slate-500">已选 {{ selectedSyncApps.length }} 个应用</span>
+          <span class="text-xs text-slate-500">
+            已选 {{ selectedSyncApps.length }} 个应用
+            <span v-if="syncUnchangedApps.length && selectedSyncApps.length === 0">（无更新项不会同步）</span>
+          </span>
           <div class="flex gap-2">
             <button class="btn-ghost !px-3 !py-1.5" type="button" :disabled="applyingSync" @click="syncOpen = false">取消</button>
             <button

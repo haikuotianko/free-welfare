@@ -49,11 +49,13 @@ const MIME_TYPES: Record<string, string> = {
 export interface FileSpace {
   id: string;
   name: string;
-  kind: 'user' | 'source';
+  kind: 'user' | 'source' | 'local';
 }
 
 interface ResolvedSpace extends FileSpace {
   root: string;
+  /** undefined=用户空间；null=未分类应用；string=订阅源 */
+  sourceId?: string | null;
 }
 
 function normalizePath(input: string): string {
@@ -91,15 +93,18 @@ export class FilesService {
   constructor(private readonly prisma: PrismaService) {}
 
   async listSpaces(): Promise<FileSpace[]> {
-    const userRoot = resolve(dataRoot(), 'apps');
+    const userRoot = resolve(dataRoot(), 'user');
+    const appsRoot = resolve(dataRoot(), 'apps');
     await mkdir(userRoot, { recursive: true });
+    await mkdir(appsRoot, { recursive: true });
     const sources = await this.prisma.client.scriptSource.findMany({
       orderBy: { createdAt: 'asc' },
     });
-    const spaces: FileSpace[] = [{ id: 'user', name: '用户空间', kind: 'user' }];
+    const spaces: FileSpace[] = [
+      { id: 'user', name: '用户空间', kind: 'user' },
+      { id: 'local', name: '未分类应用', kind: 'local' },
+    ];
     for (const source of sources) {
-      const root = resolve(dataRoot(), 'sources', source.id);
-      await mkdir(root, { recursive: true });
       spaces.push({ id: `source:${source.id}`, name: source.name, kind: 'source' });
     }
     return spaces;
@@ -108,6 +113,8 @@ export class FilesService {
   async list(spaceId: string, pathInput: string) {
     const space = await this.resolveSpace(spaceId);
     const relativePath = normalizePath(pathInput);
+    if (relativePath) await this.assertSourcePath(space, relativePath);
+    const allowed = space.sourceId === undefined ? null : await this.sourceKeys(space);
     const full = await this.resolveExisting(space, relativePath);
     const info = await lstat(full);
     if (!info.isDirectory()) throw new AppError('not_directory', '不是目录', 400);
@@ -125,6 +132,7 @@ export class FilesService {
 
     for (const entry of entries) {
       if (IGNORED.has(entry.name)) continue;
+      if (allowed && !relativePath && !allowed.has(entry.name)) continue;
       const entryPath = joinPath(relativePath, entry.name);
       const entryFull = resolve(space.root, entryPath);
       let entryInfo;
@@ -159,6 +167,7 @@ export class FilesService {
     if (!relativePath || !isTextFile(relativePath)) {
       throw new AppError('not_text_file', '该文件不支持文本编辑', 400);
     }
+    await this.assertSourcePath(space, relativePath);
     const full = await this.resolveExisting(space, relativePath);
     const info = await lstat(full);
     if (!info.isFile()) throw new AppError('not_file', '不是文件', 400);
@@ -172,6 +181,7 @@ export class FilesService {
     if (!relativePath || !isTextFile(relativePath)) {
       throw new AppError('validation_failed', '文件名或类型不支持文本编辑', 400);
     }
+    await this.assertSourcePath(space, relativePath);
     if (Buffer.byteLength(content, 'utf8') > MAX_TEXT_BYTES) {
       throw new AppError('file_too_large', '文件超过 1MB', 400);
     }
@@ -186,6 +196,7 @@ export class FilesService {
     const space = await this.resolveSpace(spaceId);
     const relativePath = normalizePath(pathInput);
     if (!relativePath) throw new AppError('validation_failed', '目录名不能为空', 400);
+    await this.assertSourcePath(space, relativePath);
     const full = resolve(space.root, relativePath);
     await this.ensureInsideRealRoot(space, dirname(full));
     try {
@@ -204,6 +215,8 @@ export class FilesService {
     const fromPath = normalizePath(fromInput);
     const toPath = normalizePath(toInput);
     if (!fromPath || !toPath) throw new AppError('validation_failed', '路径不能为空', 400);
+    await this.assertSourcePath(space, fromPath);
+    await this.assertSourcePath(space, toPath);
     const fromFull = await this.resolveExisting(space, fromPath);
     const toFull = resolve(space.root, toPath);
     try {
@@ -223,6 +236,7 @@ export class FilesService {
     const space = await this.resolveSpace(spaceId);
     const relativePath = normalizePath(pathInput);
     if (!relativePath) throw new AppError('validation_failed', '不能删除空间根目录', 400);
+    await this.assertSourcePath(space, relativePath);
     const full = await this.resolveExisting(space, relativePath);
     const info = await lstat(full);
     if (info.isDirectory()) {
@@ -237,6 +251,7 @@ export class FilesService {
     const space = await this.resolveSpace(spaceId);
     const relativePath = normalizePath(pathInput);
     if (!relativePath) throw new AppError('validation_failed', '文件路径不能为空', 400);
+    await this.assertSourcePath(space, relativePath);
     const full = await this.resolveExisting(space, relativePath);
     const info = await lstat(full);
     if (!info.isFile()) throw new AppError('not_file', '不是文件', 400);
@@ -252,6 +267,7 @@ export class FilesService {
     const space = await this.resolveSpace(spaceId);
     const relativePath = normalizePath(pathInput);
     if (!relativePath) throw new AppError('validation_failed', '文件路径不能为空', 400);
+    await this.assertSourcePath(space, relativePath);
     const buffer = Buffer.from(dataBase64, 'base64');
     if (buffer.length === 0 || buffer.length > MAX_UPLOAD_BYTES) {
       throw new AppError('file_too_large', '文件超过 2MB', 400);
@@ -265,19 +281,56 @@ export class FilesService {
 
   private async resolveSpace(spaceId: string): Promise<ResolvedSpace> {
     if (spaceId === 'user') {
-      const root = resolve(dataRoot(), 'apps');
+      const root = resolve(dataRoot(), 'user');
       await mkdir(root, { recursive: true });
       return { id: 'user', name: '用户空间', kind: 'user', root };
+    }
+    if (spaceId === 'local') {
+      const root = resolve(dataRoot(), 'apps');
+      await mkdir(root, { recursive: true });
+      return { id: 'local', name: '未分类应用', kind: 'local', root, sourceId: null };
     }
     if (spaceId.startsWith('source:')) {
       const id = spaceId.slice('source:'.length);
       const source = await this.prisma.client.scriptSource.findUnique({ where: { id } });
       if (!source) throw new AppError('not_found', '订阅源不存在', 404);
-      const root = resolve(dataRoot(), 'sources', source.id);
+      const root = resolve(dataRoot(), 'apps');
       await mkdir(root, { recursive: true });
-      return { id: spaceId, name: source.name, kind: 'source', root };
+      return { id: spaceId, name: source.name, kind: 'source', root, sourceId: source.id };
     }
     throw new AppError('not_found', '文件空间不存在', 404);
+  }
+
+  private async sourceKeys(space: ResolvedSpace): Promise<Set<string>> {
+    if (space.sourceId === undefined) return new Set();
+    if (space.sourceId === null) {
+      const sites = await this.prisma.client.site.findMany({
+        where: { sourceId: null },
+        select: { key: true },
+      });
+      return new Set(sites.map((site) => site.key));
+    }
+    const [apps, sites] = await Promise.all([
+      this.prisma.client.sourceApp.findMany({
+        where: { sourceId: space.sourceId },
+        select: { key: true },
+      }),
+      this.prisma.client.site.findMany({
+        where: { sourceId: space.sourceId },
+        select: { key: true },
+      }),
+    ]);
+    return new Set([...apps.map((app) => app.key), ...sites.map((site) => site.key)]);
+  }
+
+  private async assertSourcePath(space: ResolvedSpace, relativePath: string) {
+    if (space.sourceId === undefined) return;
+    const first = normalizePath(relativePath).split('/')[0];
+    if (!first) return;
+    const allowed = await this.sourceKeys(space);
+    if (!allowed.has(first)) {
+      throw new AppError('forbidden_path', '该文件不属于当前分类', 403);
+    }
   }
 
   private async resolveExisting(space: ResolvedSpace, relativePath: string): Promise<string> {

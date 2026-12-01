@@ -632,13 +632,14 @@ export interface SyncAppChange {
   version: string;
   installedVersion?: string | null;
   siteId?: string | null;
-  status: 'new' | 'updated';
+  status: 'new' | 'updated' | 'unchanged';
   scripts: SyncScriptChange[];
 }
 
 export interface SourceSyncChanges {
   newApps: SyncAppChange[];
   updatedApps: SyncAppChange[];
+  unchangedApps: SyncAppChange[];
 }
 
 export interface SourceSyncResult {

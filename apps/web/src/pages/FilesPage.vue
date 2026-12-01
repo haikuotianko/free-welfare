@@ -30,7 +30,7 @@ import CodeEditor from '../components/CodeEditor.vue';
 interface FileSpace {
   id: string;
   name: string;
-  kind: 'user' | 'source';
+  kind: 'user' | 'source' | 'local';
 }
 
 interface FileEntry {
@@ -396,7 +396,7 @@ onMounted(loadSpaces);
     <div class="flex flex-wrap items-center justify-between gap-2">
       <div>
         <h2 class="text-lg font-semibold">文件管理</h2>
-        <p class="text-sm text-slate-500">用户空间和订阅源目录；查看、编辑、新建、上传、重命名、删除。</p>
+        <p class="text-sm text-slate-500">用户空间、未分类应用和订阅源应用目录；查看、编辑、新建、上传、重命名、删除。</p>
       </div>
       <button class="btn-ghost !px-3 !py-1.5" @click="reload">
         <RefreshCw class="h-4 w-4" /> 刷新
@@ -420,6 +420,7 @@ onMounted(loadSpaces);
           @click="selectSpace(space.id)"
         >
           <HardDrive v-if="space.kind === 'user'" class="h-4 w-4" />
+          <Folder v-else-if="space.kind === 'local'" class="h-4 w-4" />
           <GitBranch v-else class="h-4 w-4" />
           {{ space.name }}
         </button>

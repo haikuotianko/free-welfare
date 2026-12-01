@@ -80,6 +80,28 @@ function dataRoot(): string {
   return candidates.find((candidate) => existsSync(candidate)) ?? candidates[0];
 }
 
+/** JSON 结构比较：忽略对象键顺序，避免 Postgres jsonb 重排键导致误判为更新。 */
+function jsonEqual(left: unknown, right: unknown): boolean {
+  if (left === right) return true;
+  if (typeof left !== typeof right) return false;
+  if (Array.isArray(left) || Array.isArray(right)) {
+    if (!Array.isArray(left) || !Array.isArray(right) || left.length !== right.length) {
+      return false;
+    }
+    return left.every((value, index) => jsonEqual(value, right[index]));
+  }
+  if (left && right && typeof left === 'object' && typeof right === 'object') {
+    const a = left as Record<string, unknown>;
+    const b = right as Record<string, unknown>;
+    const keys = Object.keys(a);
+    if (keys.length !== Object.keys(b).length) return false;
+    return keys.every(
+      (key) => Object.prototype.hasOwnProperty.call(b, key) && jsonEqual(a[key], b[key]),
+    );
+  }
+  return false;
+}
+
 function assertSafeKey(key: string): string {
   if (!/^[a-z0-9][a-z0-9._-]*$/.test(key) || key.includes('..')) {
     throw new AppError('validation_failed', '脚本 key 不合法', 400);
@@ -105,7 +127,7 @@ type SyncAppChange = {
   version: string;
   installedVersion: string | null;
   siteId: string | null;
-  status: 'new' | 'updated';
+  status: 'new' | 'updated' | 'unchanged';
   scripts: SyncScriptChange[];
 };
 
@@ -209,11 +231,16 @@ export class ScriptsService {
     sourceApps: z.infer<typeof indexAppSchema>[],
     installedSites: InstalledSiteForSync[],
     beforeApps: Array<{ key: string; version: string; manifest: unknown }>,
-  ): { newApps: SyncAppChange[]; updatedApps: SyncAppChange[] } {
+  ): {
+    newApps: SyncAppChange[];
+    updatedApps: SyncAppChange[];
+    unchangedApps: SyncAppChange[];
+  } {
     const siteByKey = new Map(installedSites.map((site) => [site.key, site]));
     const beforeByKey = new Map(beforeApps.map((app) => [app.key, app]));
     const newApps: SyncAppChange[] = [];
     const updatedApps: SyncAppChange[] = [];
+    const unchangedApps: SyncAppChange[] = [];
 
     const sameCapabilities = (left: string[], right: string[]) => {
       const a = [...new Set(left)].sort();
@@ -230,12 +257,24 @@ export class ScriptsService {
       const installedByPath = new Map(
         installedScripts.map((script) => [script.filePath, script]),
       );
+      const beforeScripts = new Map<string, boolean>();
+      const beforeManifest =
+        before && before.manifest && typeof before.manifest === 'object'
+          ? (before.manifest as { scripts?: Array<Record<string, unknown>> })
+          : {};
+      if (Array.isArray(beforeManifest.scripts)) {
+        for (const script of beforeManifest.scripts) {
+          const filePath = String(script.file_path ?? script.filePath ?? '');
+          if (filePath) beforeScripts.set(filePath, Boolean(script.enabled));
+        }
+      }
 
       const scripts: SyncScriptChange[] = [];
       for (const script of sourceScripts) {
         const filePath = String(script.file_path ?? '');
         const installed = installedByPath.get(filePath);
         const sourceEnabled = Boolean(script.enabled);
+        const previousEnabled = beforeScripts.get(filePath);
         if (!installed) {
           scripts.push({
             filePath,
@@ -246,26 +285,22 @@ export class ScriptsService {
           });
           continue;
         }
-        if (installed.enabled !== sourceEnabled) {
-          scripts.push({
-            filePath,
-            name: script.name,
-            enabled: sourceEnabled,
-            installedEnabled: installed.enabled,
-            status: 'status_changed',
-          });
-          continue;
-        }
-        const changed =
+        const metadataChanged =
           installed.name !== script.name ||
           installed.description !== (script.description || '') ||
           !sameCapabilities(installed.capabilities, script.capabilities || []);
+        const sourceStatusChanged =
+          previousEnabled !== undefined && previousEnabled !== sourceEnabled;
         scripts.push({
           filePath,
           name: script.name,
           enabled: sourceEnabled,
           installedEnabled: installed.enabled,
-          status: changed ? 'updated' : 'unchanged',
+          status: metadataChanged
+            ? 'updated'
+            : sourceStatusChanged
+              ? 'status_changed'
+              : 'unchanged',
         });
       }
 
@@ -293,7 +328,7 @@ export class ScriptsService {
         (site.iconUrl || null) !== (item.icon_url || null) ||
         site.pointsName !== (item.points_name || '积分') ||
         Boolean(installedVersion && installedVersion !== (item.version || '')) ||
-        (before ? JSON.stringify(before.manifest) !== JSON.stringify(item) : false);
+        (before ? !jsonEqual(before.manifest, item) : false);
       const scriptChanged = scripts.some((script) => script.status !== 'unchanged');
 
       if (!site) {
@@ -323,10 +358,22 @@ export class ScriptsService {
           status: 'updated',
           scripts,
         });
+      } else {
+        unchangedApps.push({
+          key,
+          name: item.name,
+          appId: item.appId || item.app_id || '',
+          iconUrl: item.icon_url || null,
+          version: item.version || '',
+          installedVersion: installedVersion || null,
+          siteId: site.id,
+          status: 'unchanged',
+          scripts,
+        });
       }
     }
 
-    return { newApps, updatedApps };
+    return { newApps, updatedApps, unchangedApps };
   }
 
   async syncSource(id: string) {
