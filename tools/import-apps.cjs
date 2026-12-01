@@ -36,7 +36,7 @@
  */
 
 const { existsSync, readFileSync, readdirSync, statSync } = require('node:fs');
-const { createCipheriv, createHash, randomBytes } = require('node:crypto');
+const { createCipheriv, randomBytes } = require('node:crypto');
 const { createRequire } = require('node:module');
 const { join, resolve } = require('node:path');
 
@@ -58,9 +58,8 @@ const bindAll = args.includes('--bind-all');
 
 function encryptionKey() {
   const raw = String(process.env.APP_ENCRYPTION_KEY || '').trim();
-  const key = raw
-    ? Buffer.from(raw, 'base64')
-    : createHash('sha256').update(String(process.env.AUTH_SESSION_SECRET || '')).digest();
+  if (!raw) return null;
+  const key = Buffer.from(raw, 'base64');
   if (key.length !== 32) {
     throw new Error('APP_ENCRYPTION_KEY 必须是 32 字节 base64');
   }
@@ -68,8 +67,10 @@ function encryptionKey() {
 }
 
 function encryptValue(value) {
+  const key = encryptionKey();
+  if (!key) return String(value);
   const iv = randomBytes(12);
-  const cipher = createCipheriv('aes-256-gcm', encryptionKey(), iv);
+  const cipher = createCipheriv('aes-256-gcm', key, iv);
   const encrypted = Buffer.concat([cipher.update(String(value), 'utf8'), cipher.final()]);
   return `v1:${iv.toString('base64')}:${cipher.getAuthTag().toString('base64')}:${encrypted.toString('base64')}`;
 }

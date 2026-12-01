@@ -30,34 +30,33 @@ const envKey = (process.env.APP_ENCRYPTION_KEY || '').trim();
 const envSecret = (process.env.AUTH_SESSION_SECRET || '').trim();
 let values = readSecretFile();
 
-if (envKey && envSecret) {
-  process.env.APP_ENCRYPTION_KEY = envKey;
-  process.env.AUTH_SESSION_SECRET = envSecret;
+const appKey = envKey || (values.APP_ENCRYPTION_KEY || '').trim();
+const authSecret = envSecret || (values.AUTH_SESSION_SECRET || '').trim();
+
+// 默认不加密：APP_ENCRYPTION_KEY 为空时直接存明文；已有的密钥保持原样以兼容旧数据。
+if (appKey) process.env.APP_ENCRYPTION_KEY = appKey;
+else delete process.env.APP_ENCRYPTION_KEY;
+
+if (authSecret) {
+  process.env.AUTH_SESSION_SECRET = authSecret;
 } else {
-  const appKey = envKey || values.APP_ENCRYPTION_KEY || '';
-  const authSecret = envSecret || values.AUTH_SESSION_SECRET || '';
+  const generated = generate();
+  const lines = [];
+  if (appKey) lines.push(`APP_ENCRYPTION_KEY=${appKey}`);
+  lines.push(`AUTH_SESSION_SECRET=${generated}`);
+  const content = `${lines.join('\n')}\n`;
 
-  if (appKey && authSecret) {
-    process.env.APP_ENCRYPTION_KEY = appKey;
-    process.env.AUTH_SESSION_SECRET = authSecret;
-  } else {
-    const next = {
-      APP_ENCRYPTION_KEY: appKey || generate(),
-      AUTH_SESSION_SECRET: authSecret || generate(),
-    };
-    const content = `APP_ENCRYPTION_KEY=${next.APP_ENCRYPTION_KEY}\nAUTH_SESSION_SECRET=${next.AUTH_SESSION_SECRET}\n`;
-
-    mkdirSync(dataDir, { recursive: true });
-    try {
-      writeFileSync(secretsFile, content, { mode: 0o600, flag: 'wx' });
-      console.log(`[secrets] generated ${secretsFile}`);
-      process.env.APP_ENCRYPTION_KEY = next.APP_ENCRYPTION_KEY;
-      process.env.AUTH_SESSION_SECRET = next.AUTH_SESSION_SECRET;
-    } catch (error) {
-      if (error?.code !== 'EEXIST') throw error;
-      values = readSecretFile();
-      process.env.APP_ENCRYPTION_KEY = values.APP_ENCRYPTION_KEY || next.APP_ENCRYPTION_KEY;
-      process.env.AUTH_SESSION_SECRET = values.AUTH_SESSION_SECRET || next.AUTH_SESSION_SECRET;
-    }
+  mkdirSync(dataDir, { recursive: true });
+  try {
+    writeFileSync(secretsFile, content, { mode: 0o600, flag: 'wx' });
+    console.log(`[secrets] generated ${secretsFile}`);
+    process.env.AUTH_SESSION_SECRET = generated;
+  } catch (error) {
+    if (error?.code !== 'EEXIST') throw error;
+    values = readSecretFile();
+    process.env.AUTH_SESSION_SECRET = values.AUTH_SESSION_SECRET || generated;
+    const persistedKey = (values.APP_ENCRYPTION_KEY || '').trim();
+    if (persistedKey) process.env.APP_ENCRYPTION_KEY = persistedKey;
+    else delete process.env.APP_ENCRYPTION_KEY;
   }
 }

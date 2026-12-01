@@ -50,7 +50,7 @@ function ensureEnvFile() {
   text = text
     .replace(/^APP_URL=.*$/m, `APP_URL=http://localhost:${appPort}`)
     .replace(/^APP_PORT=.*$/m, `APP_PORT=${appPort}`)
-    .replace(/^APP_ENCRYPTION_KEY=.*$/m, `APP_ENCRYPTION_KEY=${secret()}`)
+    .replace(/^APP_ENCRYPTION_KEY=.*$/m, 'APP_ENCRYPTION_KEY=')
     .replace(/^AUTH_SESSION_SECRET=.*$/m, `AUTH_SESSION_SECRET=${secret()}`)
     .replace(/^POSTGRES_PASSWORD=.*$/m, `POSTGRES_PASSWORD=${dbPassword}`)
     .replace(

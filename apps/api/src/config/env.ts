@@ -28,9 +28,6 @@ const envSchema = z
   })
   .superRefine((env, ctx) => {
     if (env.NODE_ENV !== 'production') return;
-    if (!env.APP_ENCRYPTION_KEY) {
-      ctx.addIssue({ code: z.ZodIssueCode.custom, path: ['APP_ENCRYPTION_KEY'], message: 'production requires APP_ENCRYPTION_KEY' });
-    }
     if (!env.AUTH_SESSION_SECRET || env.AUTH_SESSION_SECRET === 'dev-session-secret-change-me') {
       ctx.addIssue({ code: z.ZodIssueCode.custom, path: ['AUTH_SESSION_SECRET'], message: 'production requires a strong AUTH_SESSION_SECRET' });
     }

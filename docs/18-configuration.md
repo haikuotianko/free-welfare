@@ -68,7 +68,7 @@ DATABASE_URL=postgresql://welfare:change-me@postgres:5432/welfare?schema=public
 | `NODE_ENV` | `development` / `production` |
 | `APP_URL` | 外部访问地址；HTTPS 时 cookie 才加 Secure |
 | `APP_PORT` | API 端口，默认 3000 |
-| `APP_ENCRYPTION_KEY` | 加密 YYB/Server酱 token；32 字节 base64 |
+| `APP_ENCRYPTION_KEY` | 可选；留空默认明文存储，填写 32 字节 base64 才加密 YYB/Server酱 token |
 | `AUTH_SESSION_SECRET` | 会话 cookie 签名；生产必须强随机 |
 | `POSTGRES_USER` / `POSTGRES_PASSWORD` / `POSTGRES_DB` | PostgreSQL 初始化 |
 | `DATABASE_URL` | Prisma 连接串 |
@@ -86,11 +86,12 @@ DATABASE_URL=postgresql://welfare:change-me@postgres:5432/welfare?schema=public
 openssl rand -base64 32
 ```
 
-分别填：
+生成后填：
 
 ```env
-APP_ENCRYPTION_KEY=...
 AUTH_SESSION_SECRET=...
+# 只有需要加密存储时才填写；留空即明文
+APP_ENCRYPTION_KEY=...
 ```
 
 不要把 `.env` 提交到 Git。
@@ -343,4 +344,5 @@ Magisk：看 YYB 的 `docs/magisk.md`，配置在模块数据目录。
 | YYB 连接超时 | 不在同一 Docker 网络，或地址写成容器名但平台不在该网络 |
 | 改了数据库密码但连不上 | 已有 `pgdata` 卷密码没变，需要 `ALTER USER` |
 | 旧 YYB 没有 `/integration/*` | 升级 YYB |
-| `APP_ENCRYPTION_KEY` 启动报错 | 不是 32 字节 base64，重新生成 |
+| `APP_ENCRYPTION_KEY` 启动报错 | 不是 32 字节 base64，重新生成；已有加密数据时不能留空 |
+| 升级后提示未配置 `APP_ENCRYPTION_KEY` 无法解密 | 旧数据是加密的，需要恢复原密钥，或清空后重新录入 |

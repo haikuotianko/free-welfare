@@ -279,7 +279,7 @@ Caddy (80/443)
 
 - 单管理员；首次创建；关闭注册。
 - 密码 Argon2id；会话 httpOnly/Secure/SameSite；可选 TOTP。
-- `APP_ENCRYPTION_KEY` 加密 YYB token、Server酱 token、手机号等。
+- `APP_ENCRYPTION_KEY`（可选）加密 YYB token、Server酱 token、手机号等；留空时明文存储
 - 日志脱敏：code/sid/token/cookie/phone/openid/sessionKey。
 - 脚本只走 SDK；白名单/SSRF/限流/审计。
 - 官方脚本审核；custom 禁用 dependencies/require；vm 不是安全边界。

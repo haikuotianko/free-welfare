@@ -53,7 +53,6 @@ else
   curl -fsSL "$RAW_BASE/.env.example" -o .env
 
   db_password="$(rand_hex)"
-  app_key="$(rand_base64)"
   session_key="$(rand_base64)"
 
   host_ip="$(hostname -I 2>/dev/null | awk '{print $1}' || true)"
@@ -69,7 +68,6 @@ else
 
   replace_env POSTGRES_PASSWORD "$db_password"
   replace_env DATABASE_URL "postgresql://welfare:$db_password@postgres:5432/welfare?schema=public"
-  replace_env APP_ENCRYPTION_KEY "$app_key"
   replace_env AUTH_SESSION_SECRET "$session_key"
   replace_env APP_URL "${APP_URL:-http://$host_ip:31888}"
   replace_env YYB_DOCKER_NETWORK "${YYB_DOCKER_NETWORK:-qinglong_default}"

@@ -7,8 +7,8 @@
 # 所有配置从环境变量读取；可在 NAS 的 Compose UI 里填写，或使用同目录 .env。
 #
 # 可选环境变量：
-#   APP_ENCRYPTION_KEY / AUTH_SESSION_SECRET
-#     不填会自动生成并持久化到 /data/secrets.env，无需部署前准备
+#   APP_ENCRYPTION_KEY       默认留空（明文存储）；填写 32 字节 base64 才加密
+#   AUTH_SESSION_SECRET      不填会自动生成并持久化到 /data/secrets.env
 #   POSTGRES_PASSWORD       默认 welfare，建议修改
 #   DATABASE_URL            默认自动拼接 postgres 地址
 #   APP_URL                 默认 http://localhost:31888

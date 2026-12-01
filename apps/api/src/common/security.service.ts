@@ -4,16 +4,19 @@ import { AppConfigService } from '../config/config.module';
 
 @Injectable()
 export class SecurityService {
-  private readonly key: Buffer;
+  private readonly key: Buffer | null;
 
   constructor(private readonly config: AppConfigService) {
-    const raw = config.get('APP_ENCRYPTION_KEY');
-    this.key = raw
-      ? Buffer.from(raw, 'base64')
-      : createHash('sha256').update(config.get('AUTH_SESSION_SECRET')).digest();
-    if (this.key.length !== 32) {
+    const raw = (config.get('APP_ENCRYPTION_KEY') || '').trim();
+    if (!raw) {
+      this.key = null;
+      return;
+    }
+    const key = Buffer.from(raw, 'base64');
+    if (key.length !== 32) {
       throw new Error('APP_ENCRYPTION_KEY must be 32 bytes base64');
     }
+    this.key = key;
   }
 
   randomToken(bytes = 32): string {
@@ -39,6 +42,7 @@ export class SecurityService {
   }
 
   encrypt(value: string): string {
+    if (!this.key) return value;
     const iv = randomBytes(12);
     const cipher = createCipheriv('aes-256-gcm', this.key, iv);
     const encrypted = Buffer.concat([cipher.update(value, 'utf8'), cipher.final()]);
@@ -47,6 +51,10 @@ export class SecurityService {
   }
 
   decrypt(value: string): string {
+    if (!value.startsWith('v1:')) return value;
+    if (!this.key) {
+      throw new Error('检测到加密数据，但未配置 APP_ENCRYPTION_KEY，无法解密');
+    }
     const parts = value.split(':');
     if (parts.length !== 4 || parts[0] !== 'v1' || !parts[1] || !parts[2]) {
       throw new Error('invalid encrypted value');
