@@ -6,6 +6,7 @@ import {
   ArrowUp,
   Ban,
   CheckCircle2,
+  FileCode2,
   KeyRound,
   ListPlus,
   PlayCircle,
@@ -31,7 +32,7 @@ import {
   type YybQrPoll,
   type YybQrSession,
 } from '../lib/api';
-import { accountStatusLabels, labelOf, runStatusLabels } from '../lib/labels';
+import { accountStatusLabels, capabilityLabels, labelOf, runStatusLabels } from '../lib/labels';
 import { useEscapeClose } from '../lib/modal-escape';
 import { useToast } from '../lib/toast';
 import { runActionDetails } from '../lib/run-actions';
@@ -105,6 +106,9 @@ const appFilterState = reactive<Record<string, AppFilter>>({});
 const appSortState = reactive<Record<string, AppSort>>({});
 const appPageState = reactive<Record<string, number>>({});
 const appQueryState = reactive<Record<string, string>>({});
+const scriptInfo = ref<{ account: AccountOverview; siteAccount: SiteAccountItem } | null>(null);
+const scriptInfoRunning = ref(false);
+const scriptInfoScript = computed(() => scriptInfo.value?.siteAccount.signIn.schedule ?? null);
 
 const qrOpen = ref(false);
 const qrLoading = ref(false);
@@ -228,6 +232,7 @@ function closeQr() {
 useEscapeClose(closeQr, () => qrOpen.value);
 useEscapeClose(() => { runOpen.value = false; }, () => runOpen.value);
 useEscapeClose(() => { formsOpen.value = false; }, () => formsOpen.value);
+useEscapeClose(closeScriptInfo, () => Boolean(scriptInfo.value));
 
 async function startQr() {
   stopQrPolling();
@@ -617,6 +622,43 @@ function applyFormField(row: { value: string }, event: Event) {
   const select = event.target as HTMLSelectElement;
   if (select.value) row.value = select.value;
   select.value = '';
+}
+
+function openScriptInfo(account: AccountOverview, siteAccount: SiteAccountItem) {
+  if (!siteAccount.signIn.schedule) return;
+  scriptInfo.value = { account, siteAccount };
+  error.value = '';
+  message.value = '';
+}
+
+function closeScriptInfo() {
+  if (scriptInfoRunning.value) return;
+  scriptInfo.value = null;
+}
+
+async function runInfoScript() {
+  const current = scriptInfo.value;
+  const script = scriptInfoScript.value;
+  if (!current || !script || scriptInfoRunning.value) return;
+  scriptInfoRunning.value = true;
+  error.value = '';
+  message.value = '';
+  try {
+    const run = await api.post<Run>(
+      `/sites/${current.siteAccount.site.id}/scripts/${script.scriptId}/run`,
+      { accountId: current.siteAccount.id },
+    );
+    message.value =
+      run.queue && run.queue.position > 0
+        ? `「${script.name}」已排队，前面还有 ${run.queue.ahead} 个任务`
+        : `正在运行「${script.name}」…`;
+    scriptInfo.value = null;
+    void openRun(run.id);
+  } catch (e) {
+    error.value = e instanceof Error ? e.message : '运行脚本失败';
+  } finally {
+    scriptInfoRunning.value = false;
+  }
 }
 
 async function refreshApp(siteAccount: SiteAccountItem) {
@@ -1221,6 +1263,15 @@ onUnmounted(() => {
                     {{ signInLabel(siteAccount.signIn.status) }}
                   </button>
                   <button
+                    v-if="siteAccount.signIn.schedule"
+                    class="chip bg-sky-50 text-sky-700 transition hover:opacity-80 dark:bg-sky-900/30 dark:text-sky-100"
+                    :title="'查看签到脚本详情：' + siteAccount.signIn.schedule.name"
+                    @click="openScriptInfo(account, siteAccount)"
+                  >
+                    <FileCode2 class="mr-1 h-3 w-3" />
+                    {{ siteAccount.signIn.schedule.name }}
+                  </button>
+                  <button
                     v-if="siteAccount.signIn.action === 'register' && siteAccount.signIn.runId && siteAccount.signIn.canRegister"
                     class="chip bg-brand-50 text-brand-700 transition hover:opacity-80 disabled:opacity-50 dark:bg-brand-900/30 dark:text-brand-100"
                     :disabled="registeringRunId === siteAccount.signIn.runId"
@@ -1264,6 +1315,14 @@ onUnmounted(() => {
                   >
                     {{ signInCountdown(siteAccount, account.timeOffsetMinutes).text }}
                   </span>
+                  <button
+                    v-if="siteAccount.signIn.schedule"
+                    class="text-brand-600 hover:underline dark:text-brand-300"
+                    title="查看签到脚本详情并运行"
+                    @click="openScriptInfo(account, siteAccount)"
+                  >
+                    脚本：{{ siteAccount.signIn.schedule.name }}
+                  </button>
                   <RouterLink
                     :to="`/sites/${siteAccount.site.id}#site-scripts`"
                     class="text-brand-600 hover:underline dark:text-brand-300"
@@ -1438,6 +1497,97 @@ onUnmounted(() => {
         <div class="flex justify-end gap-2 border-t border-slate-100 p-4 dark:border-slate-800">
           <button v-if="!qrDone" class="btn-ghost" :disabled="qrLoading" @click="startQr">刷新二维码</button>
           <button class="btn-primary" @click="closeQr">{{ qrDone ? '完成' : '关闭' }}</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- 脚本信息弹窗 -->
+    <div
+      v-if="scriptInfo && scriptInfoScript"
+      class="fixed inset-0 z-50 flex items-end justify-center bg-slate-950/60 p-0 sm:items-center sm:p-4"
+      @pointerdown.self="closeScriptInfo"
+    >
+      <div class="flex max-h-[90vh] w-full max-w-lg flex-col rounded-t-2xl bg-white shadow-2xl dark:bg-slate-900 sm:rounded-2xl">
+        <div class="flex items-start justify-between gap-2 border-b border-slate-100 p-4 dark:border-slate-800">
+          <div class="min-w-0">
+            <div class="text-sm font-semibold">脚本信息</div>
+            <div class="mt-1 text-xs text-slate-500">
+              {{ scriptInfo.account.displayName }} · {{ scriptInfo.siteAccount.site.name }}
+            </div>
+          </div>
+          <button class="btn-ghost !px-2 !py-1.5" :disabled="scriptInfoRunning" @click="closeScriptInfo">
+            <X class="h-4 w-4" />
+          </button>
+        </div>
+        <div class="flex-1 space-y-3 overflow-auto p-4">
+          <div class="flex flex-wrap items-center gap-2">
+            <span class="text-base font-semibold">{{ scriptInfoScript.name }}</span>
+            <span
+              class="chip"
+              :class="scriptInfoScript.enabled
+                ? 'bg-emerald-50 text-emerald-700 dark:bg-emerald-950/40 dark:text-emerald-200'
+                : 'bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-300'"
+            >
+              {{ scriptInfoScript.enabled ? '启用' : '停用' }}
+            </span>
+            <span
+              v-for="capability in scriptInfoScript.capabilities || []"
+              :key="capability"
+              class="chip bg-sky-50 text-sky-700 dark:bg-sky-900/30 dark:text-sky-100"
+            >
+              {{ labelOf(capabilityLabels, capability) }}
+            </span>
+          </div>
+
+          <p v-if="scriptInfoScript.description" class="text-sm text-slate-600 dark:text-slate-300">
+            {{ scriptInfoScript.description }}
+          </p>
+          <p v-else class="text-sm text-slate-400">暂无脚本说明</p>
+
+          <div class="grid gap-2 text-sm sm:grid-cols-2">
+            <div class="rounded-xl bg-slate-50 p-2 dark:bg-slate-800/60">
+              <div class="text-xs text-slate-500">脚本文件</div>
+              <div class="mt-0.5 break-all font-mono text-xs">
+                {{ scriptInfoScript.filePath || '—' }}<template v-if="scriptInfoScript.args"> {{ scriptInfoScript.args }}</template>
+              </div>
+            </div>
+            <div class="rounded-xl bg-slate-50 p-2 dark:bg-slate-800/60">
+              <div class="text-xs text-slate-500">时区</div>
+              <div class="mt-0.5">{{ scriptInfoScript.timezone || '—' }}</div>
+            </div>
+            <div class="rounded-xl bg-slate-50 p-2 dark:bg-slate-800/60">
+              <div class="text-xs text-slate-500">定时</div>
+              <div class="mt-0.5 break-all font-mono text-xs">{{ scriptInfoScript.cron || '未设置定时' }}</div>
+            </div>
+            <div class="rounded-xl bg-slate-50 p-2 dark:bg-slate-800/60">
+              <div class="text-xs text-slate-500">下次运行</div>
+              <div class="mt-0.5">{{ formatTime(scriptInfoScript.nextRunAt) }}</div>
+            </div>
+            <div class="rounded-xl bg-slate-50 p-2 dark:bg-slate-800/60">
+              <div class="text-xs text-slate-500">最近运行</div>
+              <div class="mt-0.5">{{ formatTime(scriptInfoScript.lastRunAt) }}</div>
+            </div>
+            <div class="rounded-xl bg-slate-50 p-2 dark:bg-slate-800/60">
+              <div class="text-xs text-slate-500">更新时间</div>
+              <div class="mt-0.5">{{ formatTime(scriptInfoScript.updatedAt) }}</div>
+            </div>
+          </div>
+
+          <p v-if="!scriptInfoScript.enabled" class="rounded-xl bg-amber-50 px-3 py-2 text-xs text-amber-700 dark:bg-amber-950/40 dark:text-amber-200">
+            脚本已停用，需要先在应用详情里启用后才能运行。
+          </p>
+        </div>
+        <div class="flex justify-end gap-2 border-t border-slate-100 p-4 dark:border-slate-800">
+          <button class="btn-ghost" :disabled="scriptInfoRunning" @click="closeScriptInfo">取消</button>
+          <button
+            class="btn-primary"
+            :disabled="scriptInfoRunning || !scriptInfoScript.enabled"
+            :title="scriptInfoScript.enabled ? '立即运行这个脚本' : '脚本已停用'"
+            @click="runInfoScript"
+          >
+            <PlayCircle class="h-4 w-4" :class="{ 'animate-spin': scriptInfoRunning }" />
+            {{ scriptInfoRunning ? '提交中…' : '运行' }}
+          </button>
         </div>
       </div>
     </div>

@@ -83,10 +83,17 @@ export interface AccountSignIn {
   schedule?: {
     scriptId: string;
     name: string;
+    description?: string;
+    filePath?: string;
+    args?: string;
     cron: string;
+    timezone?: string;
+    capabilities?: string[];
     enabled: boolean;
     nextRunAt?: string | null;
     lastRunAt?: string | null;
+    createdAt?: string;
+    updatedAt?: string;
   } | null;
 }
 
