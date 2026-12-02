@@ -21,6 +21,19 @@ const installSchema = z.object({
   enableScripts: z.boolean().default(false),
 });
 
+const syncJobSchema = z.object({
+  sourceId: z.string().min(1),
+  apps: z
+    .array(
+      z.object({
+        key: z.string().min(1).max(120),
+        status: z.enum(['new', 'updated']),
+      }),
+    )
+    .min(1)
+    .max(200),
+});
+
 @Controller('api/v1/app-store')
 @UseGuards(SessionGuard)
 export class AppStoreController {
@@ -49,6 +62,21 @@ export class AppStoreController {
   @Delete('sources/:id')
   removeSource(@Param('id') id: string) {
     return this.store.removeSource(id);
+  }
+
+  @Post('sync-jobs')
+  startSyncJob(@Body() body: unknown) {
+    return this.store.startSyncJob(parseInput(syncJobSchema, body));
+  }
+
+  @Get('sync-jobs')
+  syncJobs() {
+    return this.store.listSyncJobs();
+  }
+
+  @Get('sync-jobs/:id')
+  syncJob(@Param('id') id: string) {
+    return this.store.getSyncJob(id);
   }
 
   @Get('apps')

@@ -14,6 +14,7 @@ import {
   MoreHorizontal,
   Package,
   PlayCircle,
+  RefreshCw,
   ScrollText,
   Settings,
   Store,
@@ -37,6 +38,7 @@ const desktopNav = [
   { to: '/accounts', label: '账号', icon: Users },
   { to: '/sites', label: '应用', icon: Globe2 },
   { to: '/store', label: '应用商店', icon: Store },
+  { to: '/sync', label: '脚本同步', icon: RefreshCw },
   { to: '/products', label: '商品', icon: Package },
   { to: '/activities', label: '活动', icon: CalendarCheck },
   { to: '/forms', label: '表单', icon: FormInput },
@@ -58,6 +60,7 @@ const mobileNav = [
 const moreNav = [
   { to: '/sites', label: '应用', icon: Globe2 },
   { to: '/store', label: '应用商店', icon: Store },
+  { to: '/sync', label: '脚本同步', icon: RefreshCw },
   { to: '/products', label: '商品', icon: Package },
   { to: '/activities', label: '活动', icon: CalendarCheck },
   { to: '/forms', label: '表单', icon: FormInput },

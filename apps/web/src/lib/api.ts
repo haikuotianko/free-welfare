@@ -660,6 +660,48 @@ export interface SourceSyncResult {
   changes?: SourceSyncChanges;
 }
 
+export type SyncJobStatus = 'queued' | 'running' | 'succeeded' | 'partial' | 'failed';
+export type SyncJobItemStatus = 'pending' | 'running' | 'succeeded' | 'failed';
+
+export interface SyncJobItem {
+  key: string;
+  name: string;
+  action: 'new' | 'updated';
+  status: SyncJobItemStatus;
+  message?: string;
+  files?: number;
+  scripts?: number;
+  startedAt?: string | null;
+  finishedAt?: string | null;
+}
+
+export interface SyncJobLog {
+  at: string;
+  level: 'info' | 'success' | 'error';
+  message: string;
+  appKey?: string;
+}
+
+export interface SyncJobSummary {
+  id: string;
+  sourceId: string;
+  sourceName: string;
+  status: SyncJobStatus;
+  total: number;
+  completed: number;
+  succeeded: number;
+  failed: number;
+  currentKey?: string | null;
+  currentName?: string | null;
+  startedAt: string;
+  finishedAt?: string | null;
+}
+
+export interface SyncJob extends SyncJobSummary {
+  items: SyncJobItem[];
+  logs: SyncJobLog[];
+}
+
 export interface ClockUpcomingItem {
   siteId: string;
   siteKey: string;

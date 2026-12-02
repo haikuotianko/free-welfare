@@ -18,10 +18,12 @@ import {
   type SourceSyncResult,
   type StoreApp,
   type StoreInstallResult,
+  type SyncJob,
 } from '../lib/api';
 import { labelOf, trustLevelLabels } from '../lib/labels';
 import { useToast } from '../lib/toast';
 import Pagination from '../components/Pagination.vue';
+import { useRouter } from 'vue-router';
 
 const sources = ref<AppSource[]>([]);
 const apps = ref<StoreApp[]>([]);
@@ -34,6 +36,7 @@ const installedFilter = ref<'all' | 'installed' | 'available'>('all');
 const busy = ref<Record<string, string>>({});
 const syncOpen = ref(false);
 const syncSourceName = ref('');
+const syncSourceId = ref('');
 const syncChanges = ref<SourceSyncChanges | null>(null);
 const syncSelected = ref<Record<string, boolean>>({});
 const applyingSync = ref(false);
@@ -42,6 +45,7 @@ const pageSize = 12;
 const showSourceForm = ref(false);
 const lastSite = ref<{ id: string; name: string } | null>(null);
 const toast = useToast();
+const router = useRouter();
 
 const sourceForm = reactive({
   name: '',
@@ -154,6 +158,7 @@ function openSyncModal(result: SourceSyncResult, sourceName: string) {
   }
   syncChanges.value = changes;
   syncSourceName.value = sourceName;
+  syncSourceId.value = result.sourceId;
   const selected: Record<string, boolean> = {};
   for (const app of [...changes.newApps, ...changes.updatedApps]) selected[app.key] = true;
   syncSelected.value = selected;
@@ -163,24 +168,25 @@ function openSyncModal(result: SourceSyncResult, sourceName: string) {
 async function applySelectedSync() {
   const targets = selectedSyncApps.value;
   if (targets.length === 0 || applyingSync.value) return;
+  if (!syncSourceId.value) {
+    error.value = '应用源信息缺失，请重新同步应用源';
+    return;
+  }
   applyingSync.value = true;
   error.value = '';
-  let done = 0;
   try {
-    for (const change of targets) {
-      const app = apps.value.find((item) => item.key === change.key);
-      if (!app) continue;
-      await api.post<StoreInstallResult>(
-        `/app-store/apps/${app.id}/${change.status === 'new' ? 'install' : 'update'}`,
-        { bindAll: false, enableScripts: true },
-      );
-      done += 1;
-    }
+    const job = await api.post<SyncJob>('/app-store/sync-jobs', {
+      sourceId: syncSourceId.value,
+      apps: targets.map((change) => ({
+        key: change.key,
+        status: change.status === 'new' ? 'new' : 'updated',
+      })),
+    });
     syncOpen.value = false;
-    message.value = `已同步 ${done} 个应用；已绑定账号和原有脚本启用状态保持不变`;
-    await load();
+    message.value = `已开始同步 ${targets.length} 个应用，正在打开下载进度…`;
+    await router.push({ path: '/sync', query: { job: job.id } });
   } catch (e) {
-    error.value = e instanceof Error ? e.message : '同步应用失败';
+    error.value = e instanceof Error ? e.message : '创建同步任务失败';
   } finally {
     applyingSync.value = false;
   }
@@ -325,6 +331,9 @@ onMounted(load);
         </p>
       </div>
       <div class="flex flex-wrap gap-2">
+        <button class="btn-ghost !px-3 !py-1.5" @click="router.push('/sync')">
+          <RefreshCw class="h-4 w-4" /> 同步记录
+        </button>
         <button class="btn-ghost !px-3 !py-1.5" @click="addLocalSource">
           <PackageOpen class="h-4 w-4" /> 本地目录
         </button>
@@ -689,7 +698,7 @@ onMounted(load);
               :disabled="applyingSync || selectedSyncApps.length === 0"
               @click="applySelectedSync"
             >
-              {{ applyingSync ? '同步中…' : '一键同步' }}
+              {{ applyingSync ? '创建任务中…' : '开始同步并查看进度' }}
             </button>
           </div>
         </footer>

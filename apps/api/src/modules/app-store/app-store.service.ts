@@ -1,4 +1,5 @@
 import { Injectable } from '@nestjs/common';
+import { randomUUID } from 'node:crypto';
 import { mkdir, writeFile } from 'node:fs/promises';
 import { basename, dirname, resolve, sep } from 'node:path';
 import type { Prisma } from '@free-welfare/db';
@@ -55,6 +56,48 @@ type AppManifest = {
   network_notes?: string;
   [key: string]: unknown;
 };
+
+type SyncJobAction = 'new' | 'updated';
+type SyncJobStatus = 'queued' | 'running' | 'succeeded' | 'partial' | 'failed';
+type SyncJobItemStatus = 'pending' | 'running' | 'succeeded' | 'failed';
+
+type SyncJobItem = {
+  key: string;
+  name: string;
+  action: SyncJobAction;
+  status: SyncJobItemStatus;
+  message?: string;
+  files?: number;
+  scripts?: number;
+  startedAt?: string | null;
+  finishedAt?: string | null;
+};
+
+type SyncJobLog = {
+  at: string;
+  level: 'info' | 'success' | 'error';
+  message: string;
+  appKey?: string;
+};
+
+export type SyncJob = {
+  id: string;
+  sourceId: string;
+  sourceName: string;
+  status: SyncJobStatus;
+  total: number;
+  completed: number;
+  succeeded: number;
+  failed: number;
+  currentKey?: string | null;
+  currentName?: string | null;
+  items: SyncJobItem[];
+  logs: SyncJobLog[];
+  startedAt: string;
+  finishedAt?: string | null;
+};
+
+export type SyncJobSummary = Omit<SyncJob, 'items' | 'logs'>;
 
 function assertSafeKey(key: string): string {
   if (!/^[a-z0-9][a-z0-9._-]*$/.test(key) || key.includes('..')) {
@@ -159,6 +202,8 @@ function capabilitiesOf(input: string[] | undefined): string[] {
 
 @Injectable()
 export class AppStoreService {
+  private readonly syncJobs = new Map<string, SyncJob>();
+
   constructor(
     private readonly prisma: PrismaService,
     private readonly scripts: ScriptsService,
@@ -195,6 +240,193 @@ export class AppStoreService {
     if (!source) throw new AppError('not_found', '应用源不存在', 404);
     await this.prisma.client.scriptSource.delete({ where: { id } });
     return { ok: true };
+  }
+
+  async startSyncJob(input: {
+    sourceId: string;
+    apps: Array<{ key: string; status: SyncJobAction }>;
+  }): Promise<SyncJob> {
+    const source = await this.prisma.client.scriptSource.findUnique({
+      where: { id: input.sourceId },
+      select: { id: true, name: true },
+    });
+    if (!source) throw new AppError('not_found', '应用源不存在', 404);
+
+    const running = [...this.syncJobs.values()].find(
+      (job) => job.sourceId === source.id && ['queued', 'running'].includes(job.status),
+    );
+    if (running) {
+      throw new AppError('sync_job_running', '该应用源已有同步任务在运行，请先查看当前任务', 409);
+    }
+
+    const seen = new Set<string>();
+    const targets = input.apps.filter((item) => {
+      if (seen.has(item.key)) return false;
+      seen.add(item.key);
+      return true;
+    });
+    if (targets.length === 0) {
+      throw new AppError('validation_failed', '没有需要同步的应用', 400);
+    }
+
+    const sourceApps = await this.prisma.client.sourceApp.findMany({
+      where: { sourceId: source.id, key: { in: targets.map((item) => item.key) } },
+      select: { id: true, key: true, name: true },
+    });
+    const appByKey = new Map(sourceApps.map((app) => [app.key, app]));
+    const items: SyncJobItem[] = targets.map((target) => ({
+      key: target.key,
+      name: appByKey.get(target.key)?.name ?? target.key,
+      action: target.status,
+      status: 'pending',
+      startedAt: null,
+      finishedAt: null,
+    }));
+
+    const job: SyncJob = {
+      id: randomUUID(),
+      sourceId: source.id,
+      sourceName: source.name,
+      status: 'queued',
+      total: items.length,
+      completed: 0,
+      succeeded: 0,
+      failed: 0,
+      currentKey: null,
+      currentName: null,
+      items,
+      logs: [],
+      startedAt: new Date().toISOString(),
+      finishedAt: null,
+    };
+    this.syncJobs.set(job.id, job);
+    this.appendSyncLog(
+      job,
+      'info',
+      `已创建同步任务：${job.total} 个应用（${source.name}）`,
+    );
+    this.pruneSyncJobs();
+    void this.runSyncJob(job, appByKey);
+    return this.syncJobSnapshot(job);
+  }
+
+  listSyncJobs(): SyncJobSummary[] {
+    return [...this.syncJobs.values()]
+      .sort((a, b) => b.startedAt.localeCompare(a.startedAt))
+      .map((job) => this.syncJobSummary(job));
+  }
+
+  getSyncJob(id: string): SyncJob {
+    const job = this.syncJobs.get(id);
+    if (!job) throw new AppError('not_found', '同步任务不存在或已过期', 404);
+    return this.syncJobSnapshot(job);
+  }
+
+  private async runSyncJob(
+    job: SyncJob,
+    appByKey: Map<string, { id: string; key: string; name: string }>,
+  ) {
+    job.status = 'running';
+    this.appendSyncLog(job, 'info', '开始下载应用脚本…');
+
+    for (let index = 0; index < job.items.length; index += 1) {
+      const item = job.items[index];
+      const app = appByKey.get(item.key);
+      item.status = 'running';
+      item.startedAt = new Date().toISOString();
+      job.currentKey = item.key;
+      job.currentName = item.name;
+      this.appendSyncLog(
+        job,
+        'info',
+        `[${index + 1}/${job.total}] 开始下载「${item.name}」`,
+        item.key,
+      );
+
+      try {
+        if (!app) {
+          throw new AppError('not_found', '应用源中找不到该应用，请重新同步应用源', 404);
+        }
+        const result =
+          item.action === 'new'
+            ? await this.install(app.id, false, false, true)
+            : await this.update(app.id, false, true);
+        item.status = 'succeeded';
+        item.files = result.files.length;
+        item.scripts = result.scripts;
+        job.succeeded += 1;
+        this.appendSyncLog(
+          job,
+          'success',
+          `完成「${item.name}」：${result.scripts} 个脚本、${result.files.length} 个文件`,
+          item.key,
+        );
+      } catch (error) {
+        const message = error instanceof Error ? error.message : String(error);
+        item.status = 'failed';
+        item.message = message;
+        job.failed += 1;
+        this.appendSyncLog(job, 'error', `失败「${item.name}」：${message}`, item.key);
+      } finally {
+        item.finishedAt = new Date().toISOString();
+        job.completed += 1;
+      }
+    }
+
+    job.currentKey = null;
+    job.currentName = null;
+    job.finishedAt = new Date().toISOString();
+    job.status =
+      job.failed === 0 ? 'succeeded' : job.succeeded > 0 ? 'partial' : 'failed';
+    this.appendSyncLog(
+      job,
+      job.status === 'succeeded' ? 'success' : 'error',
+      job.status === 'succeeded'
+        ? `同步完成：${job.succeeded} 个应用成功`
+        : `同步结束：成功 ${job.succeeded} 个，失败 ${job.failed} 个`,
+    );
+  }
+
+  private appendSyncLog(
+    job: SyncJob,
+    level: SyncJobLog['level'],
+    message: string,
+    appKey?: string,
+  ) {
+    job.logs.push({ at: new Date().toISOString(), level, message, appKey });
+    if (job.logs.length > 500) job.logs.splice(0, job.logs.length - 500);
+  }
+
+  private syncJobSummary(job: SyncJob): SyncJobSummary {
+    return {
+      id: job.id,
+      sourceId: job.sourceId,
+      sourceName: job.sourceName,
+      status: job.status,
+      total: job.total,
+      completed: job.completed,
+      succeeded: job.succeeded,
+      failed: job.failed,
+      currentKey: job.currentKey,
+      currentName: job.currentName,
+      startedAt: job.startedAt,
+      finishedAt: job.finishedAt,
+    };
+  }
+
+  private syncJobSnapshot(job: SyncJob): SyncJob {
+    return structuredClone(job);
+  }
+
+  private pruneSyncJobs() {
+    if (this.syncJobs.size <= 20) return;
+    const finished = [...this.syncJobs.values()]
+      .filter((job) => !['queued', 'running'].includes(job.status))
+      .sort((a, b) => a.startedAt.localeCompare(b.startedAt));
+    while (this.syncJobs.size > 20 && finished.length > 0) {
+      const oldest = finished.shift();
+      if (oldest) this.syncJobs.delete(oldest.id);
+    }
   }
 
   async apps(query: {

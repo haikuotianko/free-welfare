@@ -8,6 +8,7 @@ import AccountsPage from './pages/AccountsPage.vue';
 import SitesPage from './pages/SitesPage.vue';
 import SiteDetailPage from './pages/SiteDetailPage.vue';
 import AppStorePage from './pages/AppStorePage.vue';
+import ScriptSyncPage from './pages/ScriptSyncPage.vue';
 import TimeSettingsPage from './pages/TimeSettingsPage.vue';
 import FormsPage from './pages/FormsPage.vue';
 import ProductsPage from './pages/ProductsPage.vue';
@@ -37,6 +38,7 @@ export const router = createRouter({
     { path: '/accounts', name: 'accounts', component: AccountsPage, meta: { title: '账号' } },
     { path: '/sites', name: 'sites', component: SitesPage, meta: { title: '应用' } },
     { path: '/store', name: 'store', component: AppStorePage, meta: { title: '应用商店' } },
+    { path: '/sync', name: 'sync', component: ScriptSyncPage, meta: { title: '脚本同步' } },
     { path: '/time', name: 'time', component: TimeSettingsPage, meta: { title: '时间设置' } },
     { path: '/forms', name: 'forms', component: FormsPage, meta: { title: '表单配置' } },
     { path: '/sites/:id', name: 'site-detail', component: SiteDetailPage, meta: { title: '应用详情' } },
