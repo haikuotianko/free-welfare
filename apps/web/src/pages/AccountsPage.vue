@@ -34,6 +34,7 @@ import {
 } from '../lib/api';
 import { accountStatusLabels, capabilityLabels, labelOf, runStatusLabels } from '../lib/labels';
 import { useEscapeClose } from '../lib/modal-escape';
+import { askConfirm } from '../lib/confirm';
 import { useToast } from '../lib/toast';
 import { runActionDetails } from '../lib/run-actions';
 import { useAccountStore } from '../stores/account';
@@ -712,9 +713,12 @@ async function toggleAppDisabled(siteAccount: SiteAccountItem) {
   const next = !siteAccount.disabled;
   if (
     next &&
-    !window.confirm(
-      `禁用「${siteAccount.site.name}」？禁用后该账号不会自动运行这个应用，手动刷新仍可使用。`,
-    )
+    !(await askConfirm({
+      title: '停止自动运行',
+      message: `禁用「${siteAccount.site.name}」？禁用后该账号不会自动运行这个应用，手动刷新仍可使用。`,
+      confirmText: '禁用',
+      danger: true,
+    }))
   ) {
     return;
   }
@@ -991,7 +995,16 @@ async function addForm() {
 
 async function removeForm(templateId: string, name: string) {
   if (!formsAccount.value) return;
-  if (!window.confirm(`删除「${name}」的填写数据？`)) return;
+  if (
+    !(await askConfirm({
+      title: '删除表单数据',
+      message: `删除「${name}」的填写数据？`,
+      confirmText: '删除',
+      danger: true,
+    }))
+  ) {
+    return;
+  }
   formsSaving.value = true;
   error.value = '';
   message.value = '';

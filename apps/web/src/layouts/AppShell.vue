@@ -26,6 +26,7 @@ import { useAuthStore } from '../stores/auth';
 import { useAccountStore } from '../stores/account';
 import { useEscapeClose } from '../lib/modal-escape';
 import ClockWidget from '../components/ClockWidget.vue';
+import ConfirmHost from '../components/ConfirmHost.vue';
 
 const route = useRoute();
 const router = useRouter();
@@ -213,5 +214,7 @@ onMounted(() => {
         </div>
       </div>
     </div>
+
+    <ConfirmHost />
   </div>
 </template>

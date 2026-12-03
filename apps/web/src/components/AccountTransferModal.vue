@@ -3,6 +3,7 @@ import { computed, ref, watch } from 'vue';
 import { ArrowLeft, ArrowRight, X } from 'lucide-vue-next';
 import { api, type Site } from '../lib/api';
 import { useEscapeClose } from '../lib/modal-escape';
+import { askConfirm } from '../lib/confirm';
 import { useAccountStore } from '../stores/account';
 
 const props = defineProps<{ open: boolean; site: Site | null }>();
@@ -110,9 +111,12 @@ async function save() {
   const removed = originalIds.filter((id) => !selectedIds.value.includes(id));
   if (
     removed.length > 0 &&
-    !window.confirm(
-      `将取消 ${removed.length} 个账号的应用订阅，该应用下这些账号的脚本/积分数据也会删除，确定？`,
-    )
+    !(await askConfirm({
+      title: '取消应用订阅',
+      message: `将取消 ${removed.length} 个账号的应用订阅，该应用下这些账号的脚本/积分数据也会删除，确定？`,
+      confirmText: '取消订阅',
+      danger: true,
+    }))
   ) {
     return;
   }

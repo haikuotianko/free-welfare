@@ -24,6 +24,7 @@ import {
   X,
 } from 'lucide-vue-next';
 import { api } from '../lib/api';
+import { askConfirm } from '../lib/confirm';
 import Pagination from '../components/Pagination.vue';
 import CodeEditor from '../components/CodeEditor.vue';
 
@@ -255,7 +256,16 @@ async function renameEntry(entry: FileEntry) {
 
 async function deleteEntry(entry: FileEntry) {
   const label = entry.type === 'dir' ? `目录「${entry.name}」及其全部内容` : `文件「${entry.name}」`;
-  if (!window.confirm(`确认删除${label}？`)) return;
+  if (
+    !(await askConfirm({
+      title: '删除文件',
+      message: `确认删除${label}？`,
+      confirmText: '删除',
+      danger: true,
+    }))
+  ) {
+    return;
+  }
   try {
     await api.del(`/files?${query({ space: activeSpace.value, path: entry.path })}`);
     if (editor.path === entry.path || editor.path.startsWith(`${entry.path}/`)) closeEditor();

@@ -1,8 +1,19 @@
 <script setup lang="ts">
-import { onMounted, reactive, ref, watch } from 'vue';
-import { Bell, CheckCircle2, Circle, ListOrdered, RefreshCw, Save, Server } from 'lucide-vue-next';
+import { computed, onMounted, reactive, ref, watch } from 'vue';
+import {
+  Bell,
+  CheckCircle2,
+  Circle,
+  ListOrdered,
+  RefreshCw,
+  Save,
+  Search,
+  Server,
+} from 'lucide-vue-next';
 import {
   api,
+  type MissedCheckResult,
+  type MissedRunResult,
   type QueueConfig,
   type QueueStatus,
   type Settings,
@@ -10,6 +21,8 @@ import {
   type YybTestResult,
 } from '../lib/api';
 import { useToast } from '../lib/toast';
+import { askConfirm } from '../lib/confirm';
+import { useAccountStore } from '../stores/account';
 import ConfigSourceBadge from '../components/ConfigSourceBadge.vue';
 
 const settings = ref<Settings | null>(null);
@@ -41,6 +54,14 @@ watch(message, (value) => {
 
 const queueStatus = ref<QueueStatus | null>(null);
 const queueSaving = ref(false);
+const missedChecking = ref(false);
+const missedRunning = ref(false);
+const accountStore = useAccountStore();
+const missedScopeLabel = computed(() =>
+  accountStore.selectedAccount
+    ? `当前账号：${accountStore.selectedAccount.displayName}`
+    : '所有账号',
+);
 const queueForm = reactive<QueueConfig>({
   concurrency: 1,
   perAccountConcurrency: 1,
@@ -52,6 +73,7 @@ const queueForm = reactive<QueueConfig>({
 
 async function load() {
   try {
+    if (!accountStore.loaded) await accountStore.load();
     const [settingsData, queueData] = await Promise.all([
       api.get<Settings>('/settings'),
       api.get<QueueStatus>('/queue'),
@@ -166,6 +188,52 @@ async function saveQueue() {
     error.value = e instanceof Error ? e.message : '保存队列设置失败';
   } finally {
     queueSaving.value = false;
+  }
+}
+
+async function checkMissedSchedules() {
+  if (missedChecking.value || missedRunning.value) return;
+  missedChecking.value = true;
+  error.value = '';
+  message.value = '';
+  try {
+    if (!accountStore.loaded) await accountStore.load();
+    const accountId = accountStore.selectedId || undefined;
+    const payload = accountId ? { accountId } : {};
+    const result = await api.post<MissedCheckResult>('/queue/missed/check', payload);
+    const scopeName = accountStore.selectedAccount?.displayName ?? '所有账号';
+
+    if (result.accounts.length === 0) {
+      await askConfirm({
+        title: '检查完成',
+        message: `检查范围：${scopeName}\n没有发现错过的定时任务。`,
+        confirmText: '知道了',
+        hideCancel: true,
+      });
+      return;
+    }
+
+    const lines = result.accounts.map((item) => `${item.accountName}：${item.count} 个脚本错过`);
+    const confirmed = await askConfirm({
+      title: '发现错过的定时任务',
+      message: `检查范围：${scopeName}\n共 ${result.totalRuns} 个待补跑任务，涉及 ${result.totalScripts} 个脚本。\n\n${lines.join('\n')}\n\n现在补跑这些错过的任务吗？`,
+      confirmText: '立即补跑',
+      cancelText: '暂不补跑',
+    });
+    if (!confirmed) return;
+
+    missedRunning.value = true;
+    const runResult = await api.post<MissedRunResult>('/queue/missed/run', payload);
+    queueStatus.value = await api.get<QueueStatus>('/queue');
+    message.value =
+      runResult.failed > 0
+        ? `已提交 ${runResult.queued} 个补跑任务，${runResult.failed} 个失败（可能队列已满）`
+        : `已提交 ${runResult.queued} 个补跑任务`;
+  } catch (e) {
+    error.value = e instanceof Error ? e.message : '检查错过的定时任务失败';
+  } finally {
+    missedChecking.value = false;
+    missedRunning.value = false;
   }
 }
 
@@ -353,6 +421,24 @@ onMounted(load);
           </span>
         </span>
       </label>
+
+      <div class="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-slate-200 p-3 dark:border-slate-800">
+        <div>
+          <div class="text-sm font-medium">手动检查错过的定时任务</div>
+          <p class="mt-0.5 text-[11px] text-slate-500">
+            检查范围：{{ missedScopeLabel }}。顶部选择「全部账号」时检查所有账号，选择具体账号时只检查该账号。
+          </p>
+        </div>
+        <button
+          type="button"
+          class="btn-ghost !px-3 !py-1.5"
+          :disabled="missedChecking || missedRunning"
+          @click="checkMissedSchedules"
+        >
+          <Search class="h-4 w-4" :class="{ 'animate-pulse': missedChecking || missedRunning }" />
+          {{ missedChecking ? '检查中…' : missedRunning ? '补跑中…' : '一键检查' }}
+        </button>
+      </div>
 
       <div class="flex justify-end">
         <button class="btn-primary" type="submit" :disabled="queueSaving">

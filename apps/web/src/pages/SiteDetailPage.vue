@@ -19,6 +19,7 @@ import { describeCron } from '../lib/cron';
 import { runActionDetails } from '../lib/run-actions';
 import AccountTransferModal from '../components/AccountTransferModal.vue';
 import ConfirmDialog from '../components/ConfirmDialog.vue';
+import { askConfirm } from '../lib/confirm';
 import CronEditorModal from '../components/CronEditorModal.vue';
 import Pagination from '../components/Pagination.vue';
 import RunDetailPanel from '../components/RunDetailPanel.vue';
@@ -857,7 +858,16 @@ async function saveScript() {
 }
 
 async function removeScript(script: SiteScript) {
-  if (!window.confirm(`删除脚本「${script.name}」？`)) return;
+  if (
+    !(await askConfirm({
+      title: '删除脚本',
+      message: `删除脚本「${script.name}」？`,
+      confirmText: '删除',
+      danger: true,
+    }))
+  ) {
+    return;
+  }
   try {
     await api.del(`/sites/${id.value}/scripts/${script.id}`);
     scripts.value = scripts.value.filter((item) => item.id !== script.id);
@@ -924,7 +934,16 @@ async function saveFile() {
 }
 
 async function removeFile(path: string) {
-  if (!window.confirm(`删除文件 ${path}？引用它的脚本会失效。`)) return;
+  if (
+    !(await askConfirm({
+      title: '删除文件',
+      message: `删除文件 ${path}？引用它的脚本会失效。`,
+      confirmText: '删除',
+      danger: true,
+    }))
+  ) {
+    return;
+  }
   try {
     await api.del(`/sites/${id.value}/script-files?path=${encodeURIComponent(path)}`);
     if (fileEditor.path === path) {
@@ -948,7 +967,16 @@ function goBack() {
 }
 
 async function removeSite() {
-  if (!window.confirm(`确认删除应用「${site.value?.name}」？相关账号绑定/任务会一起删除。`)) return;
+  if (
+    !(await askConfirm({
+      title: '删除应用',
+      message: `确认删除应用「${site.value?.name}」？相关账号绑定/任务会一起删除。`,
+      confirmText: '删除应用',
+      danger: true,
+    }))
+  ) {
+    return;
+  }
   try {
     await api.del(`/sites/${id.value}`);
     await router.push('/sites');

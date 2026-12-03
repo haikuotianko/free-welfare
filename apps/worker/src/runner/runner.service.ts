@@ -10,6 +10,7 @@ import {
   CLOCK_SETTING_KEY,
   QUEUE_SETTING_KEY,
   effectiveRunTimeoutMinutes,
+  nextCronTime,
   platformNow,
   readClockState,
   readQueueConfig,
@@ -34,7 +35,6 @@ import type {
 import { PrismaService } from '../database/prisma.service';
 import { decryptSecret, encryptSecret } from './secrets';
 import { redactText, redactValue } from './redact';
-import { nextCronTime } from './cron';
 import type {
   RpcRequestMessage,
   ScriptWorkerData,

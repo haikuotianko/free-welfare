@@ -2,10 +2,12 @@ import { Injectable } from '@nestjs/common';
 import type { Prisma } from '@free-welfare/db';
 import {
   QUEUE_SETTING_KEY,
+  nextCronTime,
   normalizeQueueConfig,
   readQueueConfig,
   type QueueConfig,
 } from '@free-welfare/domain';
+import { DEFAULT_TIMEZONE } from '@free-welfare/shared';
 import { PrismaService } from '../../database/prisma.service';
 import { AppError } from '../../common/app-error';
 
@@ -69,6 +71,165 @@ export class QueueService {
       update: { value: config as unknown as Prisma.InputJsonValue },
     });
     return config;
+  }
+
+  async checkMissed(accountId?: string) {
+    const now = new Date();
+    const scripts = await this.loadMissedScripts(now);
+    const accounts = new Map<
+      string,
+      {
+        accountId: string;
+        accountName: string;
+        count: number;
+        scripts: Array<{
+          scriptId: string;
+          scriptName: string;
+          siteId: string;
+          siteName: string;
+          cron: string;
+          nextRunAt: string;
+        }>;
+      }
+    >();
+    const scriptIds = new Set<string>();
+
+    for (const script of scripts) {
+      for (const siteAccount of script.site.siteAccounts) {
+        const account = siteAccount.wechatAccount;
+        if (accountId && account.id !== accountId) continue;
+        const entry = accounts.get(account.id) ?? {
+          accountId: account.id,
+          accountName: account.alias || account.displayName,
+          count: 0,
+          scripts: [],
+        };
+        entry.count += 1;
+        entry.scripts.push({
+          scriptId: script.id,
+          scriptName: script.name,
+          siteId: script.siteId,
+          siteName: script.site.name,
+          cron: script.cron,
+          nextRunAt: script.nextRunAt?.toISOString() ?? now.toISOString(),
+        });
+        accounts.set(account.id, entry);
+        scriptIds.add(script.id);
+      }
+    }
+
+    const list = [...accounts.values()].sort(
+      (a, b) => b.count - a.count || a.accountName.localeCompare(b.accountName, 'zh-CN'),
+    );
+    return {
+      checkedAt: now.toISOString(),
+      accountId: accountId ?? null,
+      totalScripts: scriptIds.size,
+      totalRuns: list.reduce((sum, item) => sum + item.count, 0),
+      accounts: list,
+    };
+  }
+
+  async catchUpMissed(accountId?: string) {
+    const now = new Date();
+    const scripts = await this.loadMissedScripts(now);
+    const accounts = new Map<
+      string,
+      { accountId: string; accountName: string; queued: number; failed: number; scripts: number }
+    >();
+    let queued = 0;
+    let failed = 0;
+
+    for (const script of scripts) {
+      const targets = script.site.siteAccounts.filter(
+        (item) => !accountId || item.wechatAccount.id === accountId,
+      );
+      if (targets.length === 0) continue;
+
+      let next: Date;
+      try {
+        next = nextCronTime(script.cron, now, script.timezone || DEFAULT_TIMEZONE);
+      } catch {
+        failed += targets.length;
+        continue;
+      }
+
+      const claimed = await this.prisma.client.siteScript.updateMany({
+        where: { id: script.id, nextRunAt: { lte: now } },
+        data: { nextRunAt: next, lastRunAt: now },
+      });
+      if (claimed.count !== 1) continue;
+
+      for (const siteAccount of targets) {
+        const account = siteAccount.wechatAccount;
+        const entry = accounts.get(account.id) ?? {
+          accountId: account.id,
+          accountName: account.alias || account.displayName,
+          queued: 0,
+          failed: 0,
+          scripts: 0,
+        };
+        entry.scripts += 1;
+        try {
+          const offsetMinutes = account.timeOffsetMinutes ?? 0;
+          await this.enqueue({
+            siteScriptId: script.id,
+            siteId: script.siteId,
+            siteAccountId: siteAccount.id,
+            notBefore:
+              offsetMinutes > 0 ? new Date(Date.now() + offsetMinutes * 60_000) : null,
+          });
+          entry.queued += 1;
+          queued += 1;
+        } catch {
+          entry.failed += 1;
+          failed += 1;
+        }
+        accounts.set(account.id, entry);
+      }
+    }
+
+    return {
+      queued,
+      failed,
+      accounts: [...accounts.values()].sort(
+        (a, b) => a.accountName.localeCompare(b.accountName, 'zh-CN'),
+      ),
+    };
+  }
+
+  private loadMissedScripts(now: Date) {
+    return this.prisma.client.siteScript.findMany({
+      where: { enabled: true, cron: { not: '' }, nextRunAt: { lte: now } },
+      orderBy: { nextRunAt: 'asc' },
+      select: {
+        id: true,
+        name: true,
+        siteId: true,
+        cron: true,
+        timezone: true,
+        nextRunAt: true,
+        site: {
+          select: {
+            name: true,
+            siteAccounts: {
+              where: { disabled: false, wechatAccount: { disabled: false } },
+              select: {
+                id: true,
+                wechatAccount: {
+                  select: {
+                    id: true,
+                    displayName: true,
+                    alias: true,
+                    timeOffsetMinutes: true,
+                  },
+                },
+              },
+            },
+          },
+        },
+      },
+    });
   }
 
   async status() {

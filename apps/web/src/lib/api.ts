@@ -385,6 +385,42 @@ export interface QueueStatus {
   }>;
 }
 
+export interface MissedScheduleScript {
+  scriptId: string;
+  scriptName: string;
+  siteId: string;
+  siteName: string;
+  cron: string;
+  nextRunAt: string;
+}
+
+export interface MissedScheduleAccount {
+  accountId: string;
+  accountName: string;
+  count: number;
+  scripts: MissedScheduleScript[];
+}
+
+export interface MissedCheckResult {
+  checkedAt: string;
+  accountId: string | null;
+  totalScripts: number;
+  totalRuns: number;
+  accounts: MissedScheduleAccount[];
+}
+
+export interface MissedRunResult {
+  queued: number;
+  failed: number;
+  accounts: Array<{
+    accountId: string;
+    accountName: string;
+    queued: number;
+    failed: number;
+    scripts: number;
+  }>;
+}
+
 export interface ActionFormField {
   key: string;
   label: string;

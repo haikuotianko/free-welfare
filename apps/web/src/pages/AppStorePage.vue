@@ -22,6 +22,7 @@ import {
 } from '../lib/api';
 import { labelOf, trustLevelLabels } from '../lib/labels';
 import { useToast } from '../lib/toast';
+import { askConfirm } from '../lib/confirm';
 import Pagination from '../components/Pagination.vue';
 import { useRouter } from 'vue-router';
 
@@ -277,7 +278,16 @@ async function syncSource(source: AppSource) {
 }
 
 async function removeSource(source: AppSource) {
-  if (!window.confirm(`取消订阅「${source.name}」？已下载的应用不会被删除。`)) return;
+  if (
+    !(await askConfirm({
+      title: '取消订阅',
+      message: `取消订阅「${source.name}」？已下载的应用不会被删除。`,
+      confirmText: '取消订阅',
+      danger: true,
+    }))
+  ) {
+    return;
+  }
   error.value = '';
   message.value = '';
   busy.value = { ...busy.value, [source.id]: 'remove' };

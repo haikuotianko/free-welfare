@@ -1,4 +1,4 @@
-import { Body, Controller, Get, Patch, UseGuards } from '@nestjs/common';
+import { Body, Controller, Get, Patch, Post, UseGuards } from '@nestjs/common';
 import { z } from 'zod';
 import { QueueService } from './queue.service';
 import { parseInput } from '../../common/validate';
@@ -11,6 +11,10 @@ const queueConfigSchema = z.object({
   runTimeoutMinutes: z.number().int().min(1).max(1440).optional(),
   maxQueueSize: z.number().int().min(0).max(1000).optional(),
   runMissedSchedules: z.boolean().optional(),
+});
+
+const missedSchema = z.object({
+  accountId: z.string().min(1).optional(),
 });
 
 @Controller('api/v1/queue')
@@ -26,5 +30,15 @@ export class QueueController {
   @Patch('config')
   updateConfig(@Body() body: unknown) {
     return this.queue.updateConfig(parseInput(queueConfigSchema, body));
+  }
+
+  @Post('missed/check')
+  checkMissed(@Body() body: unknown) {
+    return this.queue.checkMissed(parseInput(missedSchema, body ?? {}).accountId);
+  }
+
+  @Post('missed/run')
+  runMissed(@Body() body: unknown) {
+    return this.queue.catchUpMissed(parseInput(missedSchema, body ?? {}).accountId);
   }
 }

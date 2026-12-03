@@ -2,6 +2,7 @@
 import { computed, onMounted, reactive, ref, watch } from 'vue';
 import { FormInput, Pencil, Plus, Save, Trash2, Users } from 'lucide-vue-next';
 import { api, type FormField, type FormTemplate } from '../lib/api';
+import { askConfirm } from '../lib/confirm';
 import Pagination from '../components/Pagination.vue';
 
 const templates = ref<FormTemplate[]>([]);
@@ -161,7 +162,16 @@ async function save() {
 
 async function removeTemplate(template: FormTemplate | null) {
   if (!template) return;
-  if (!window.confirm(`删除表单「${template.name}」？账号里已填写的数据也会删除。`)) return;
+  if (
+    !(await askConfirm({
+      title: '删除表单',
+      message: `删除表单「${template.name}」？账号里已填写的数据也会删除。`,
+      confirmText: '删除',
+      danger: true,
+    }))
+  ) {
+    return;
+  }
   error.value = '';
   message.value = '';
   try {

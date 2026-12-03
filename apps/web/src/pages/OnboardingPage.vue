@@ -20,6 +20,7 @@ import {
 } from '../lib/api';
 import { useAuthStore } from '../stores/auth';
 import { useToast } from '../lib/toast';
+import { askConfirm } from '../lib/confirm';
 import ConfigSourceBadge from '../components/ConfigSourceBadge.vue';
 
 const DEFAULT_SOURCE_URL =
@@ -223,9 +224,23 @@ async function saveSource() {
 
 async function finish(skipped = false) {
   if (skipped) {
-    if (!window.confirm('跳过新手引导？之后可以在设置中重新打开。')) return;
+    if (
+      !(await askConfirm({
+        title: '跳过新手引导',
+        message: '跳过新手引导？之后可以在设置中重新打开。',
+        confirmText: '跳过',
+      }))
+    ) {
+      return;
+    }
   } else if (!yybDone.value || !sourceDone.value) {
-    if (!window.confirm('还有步骤未完成，仍要结束引导吗？之后可以在设置中重新打开。')) {
+    if (
+      !(await askConfirm({
+        title: '结束新手引导',
+        message: '还有步骤未完成，仍要结束引导吗？之后可以在设置中重新打开。',
+        confirmText: '仍然结束',
+      }))
+    ) {
       return;
     }
   }

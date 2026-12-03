@@ -37,6 +37,10 @@ html.dark body {
   @apply btn bg-brand-600 text-white hover:bg-brand-700 disabled:cursor-not-allowed disabled:opacity-50;
 }
 
+.btn-danger {
+  @apply btn bg-red-600 text-white hover:bg-red-700 disabled:cursor-not-allowed disabled:opacity-50;
+}
+
 .btn-ghost {
   @apply btn border border-slate-200 bg-white text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200 dark:hover:bg-slate-800;
 }
