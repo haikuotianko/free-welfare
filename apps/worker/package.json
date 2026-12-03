@@ -1,6 +1,6 @@
 {
   "name": "@free-welfare/worker",
-  "version": "0.2.3",
+  "version": "0.2.4",
   "private": true,
   "scripts": {
     "dev": "tsc -p tsconfig.json && concurrently -k -s first \"tsc -p tsconfig.json --watch --preserveWatchOutput\" \"node --watch dist/main.js\"",
