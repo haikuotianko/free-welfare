@@ -74,7 +74,22 @@ watch(
 const runningCount = computed(
   () => runs.value.filter((run) => run.status === 'running' || run.status === 'starting').length,
 );
-const queuedCount = computed(() => runs.value.filter((run) => run.status === 'queued').length);
+const waitingCount = computed(
+  () => runs.value.filter((run) => waitingUntil(run) !== null).length,
+);
+const queuedCount = computed(
+  () => runs.value.filter((run) => run.status === 'queued' && waitingUntil(run) === null).length,
+);
+
+function waitingUntil(run: Run): Date | null {
+  if (run.status !== 'queued' || !run.notBefore) return null;
+  const at = new Date(run.notBefore);
+  return Number.isFinite(at.getTime()) && at.getTime() > Date.now() ? at : null;
+}
+
+function runStatusLabel(run: Run) {
+  return waitingUntil(run) ? '等待执行' : labelOf(runStatusLabels, run.status);
+}
 
 function accountName(run: Run) {
   const account =
@@ -337,13 +352,14 @@ onUnmounted(() => {
     <p v-if="notice" class="rounded-xl bg-emerald-50 px-3 py-2 text-sm text-emerald-700 dark:bg-emerald-950/40 dark:text-emerald-200">{{ notice }}</p>
 
     <div
-      v-if="runningCount > 0 || queuedCount > 0"
+      v-if="runningCount > 0 || queuedCount > 0 || waitingCount > 0"
       class="card flex flex-wrap items-center justify-between gap-3 border-amber-200 bg-amber-50/70 dark:border-amber-900/60 dark:bg-amber-950/20"
     >
       <div class="flex flex-wrap items-center gap-3 text-sm">
         <span class="chip bg-amber-100 text-amber-700 dark:bg-amber-950/50 dark:text-amber-200">运行队列</span>
         <span>启动/运行中 <b>{{ runningCount }}</b></span>
         <span>排队中 <b>{{ queuedCount }}</b></span>
+        <span v-if="waitingCount > 0">等待执行 <b>{{ waitingCount }}</b></span>
         <span class="text-xs text-slate-500">{{ runEventsConnected ? 'SSE 实时刷新' : '轮询刷新（SSE 重连中）' }}</span>
       </div>
       <button class="btn-ghost !px-3 !py-1.5" @click="load">刷新</button>
@@ -389,7 +405,13 @@ onUnmounted(() => {
                 </div>
                 <div class="text-xs text-slate-500">{{ formatTime(run.createdAt) }}</div>
               </div>
-              <span class="chip" :class="statusClass(run.status)">{{ labelOf(runStatusLabels, run.status) }}</span>
+              <span
+                class="chip"
+                :class="statusClass(run.status)"
+                :title="waitingUntil(run) ? `按账号执行偏移，预计 ${formatTime(run.notBefore)} 执行` : labelOf(runStatusLabels, run.status)"
+              >
+                {{ runStatusLabel(run) }}
+              </span>
             </div>
           </button>
         </div>

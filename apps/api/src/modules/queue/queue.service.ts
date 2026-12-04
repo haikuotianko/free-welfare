@@ -4,6 +4,7 @@ import {
   QUEUE_SETTING_KEY,
   nextCronTime,
   normalizeQueueConfig,
+  offsetNotBefore,
   readQueueConfig,
   type QueueConfig,
 } from '@free-welfare/domain';
@@ -186,8 +187,7 @@ export class QueueService {
             siteScriptId: script.id,
             siteId: script.siteId,
             siteAccountId: siteAccount.id,
-            notBefore:
-              offsetMinutes > 0 ? new Date(Date.now() + offsetMinutes * 60_000) : null,
+            notBefore: offsetNotBefore(script.nextRunAt ?? now, offsetMinutes, now),
           });
           entry.queued += 1;
           queued += 1;
@@ -281,8 +281,7 @@ export class QueueService {
           siteScriptId: script.id,
           siteId,
           siteAccountId,
-          notBefore:
-            offsetMinutes > 0 ? new Date(Date.now() + offsetMinutes * 60_000) : null,
+          notBefore: offsetNotBefore(script.lastRunAt ?? now, offsetMinutes, now),
         });
         queued += 1;
       } catch {

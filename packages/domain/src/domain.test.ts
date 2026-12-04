@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { offsetNotBefore } from './cron';
 import { allocateFifo } from './points';
 import { checkUrlAllowed, isPrivateHost } from './network';
 
@@ -55,5 +56,25 @@ describe('allocateFifo', () => {
       { id: 'a', amount: 5 },
       { id: 'b', amount: 7 },
     ]);
+  });
+});
+
+describe('offsetNotBefore', () => {
+  const now = new Date('2026-12-04T08:00:00.000Z');
+
+  it('以计划时间加偏移，而不是当前时间', () => {
+    const scheduled = new Date('2026-12-04T07:59:30.000Z');
+    expect(offsetNotBefore(scheduled, 1, now)?.toISOString()).toBe(
+      '2026-12-04T08:00:30.000Z',
+    );
+  });
+
+  it('偏移后的时间已经过去时立即执行', () => {
+    const scheduled = new Date('2026-12-04T07:00:00.000Z');
+    expect(offsetNotBefore(scheduled, 1, now)).toBeNull();
+  });
+
+  it('没有偏移时立即执行', () => {
+    expect(offsetNotBefore(now, 0, now)).toBeNull();
   });
 });

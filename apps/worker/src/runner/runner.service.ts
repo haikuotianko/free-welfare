@@ -11,6 +11,7 @@ import {
   QUEUE_SETTING_KEY,
   effectiveRunTimeoutMinutes,
   nextCronTime,
+  offsetNotBefore,
   platformNow,
   readClockState,
   readQueueConfig,
@@ -337,10 +338,7 @@ export class RunnerService implements OnModuleInit, OnModuleDestroy {
 
         for (const account of script.site.siteAccounts) {
           const offsetMinutes = account.wechatAccount?.timeOffsetMinutes ?? 0;
-          const notBefore =
-            offsetMinutes > 0
-              ? new Date(Date.now() + offsetMinutes * 60_000)
-              : null;
+          const notBefore = offsetNotBefore(script.nextRunAt ?? now, offsetMinutes, now);
 
           if (config.maxQueueSize > 0 && queuedCount >= config.maxQueueSize) {
             const skipped = await this.prisma.client.run.create({

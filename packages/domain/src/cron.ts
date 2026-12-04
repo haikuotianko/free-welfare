@@ -99,3 +99,18 @@ export function nextCronTime(
   }
   throw new Error('cron 一年内没有匹配时间');
 }
+
+/**
+ * 账号执行偏移：以计划时间为基准加上偏移分钟。
+ * 如果偏移后的时间已经过去，返回 null，表示应立即执行。
+ */
+export function offsetNotBefore(
+  scheduledAt: Date,
+  offsetMinutes: number,
+  now = new Date(),
+): Date | null {
+  const minutes = Math.max(0, Math.trunc(Number(offsetMinutes) || 0));
+  if (minutes === 0) return null;
+  const at = new Date(scheduledAt.getTime() + minutes * 60_000);
+  return at.getTime() > now.getTime() ? at : null;
+}
