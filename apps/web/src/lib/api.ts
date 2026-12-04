@@ -374,7 +374,7 @@ export interface QueueConfig {
 
 export interface QueueStatus {
   config: QueueConfig;
-  active: { running: number; starting: number; queued: number };
+  active: { running: number; starting: number; queued: number; waiting: number };
   queue: Array<{
     id: string;
     createdAt: string;
@@ -764,5 +764,5 @@ export interface ClockData {
   now: string;
   timezone: string;
   upcoming: ClockUpcomingItem[];
-  active: { running: number; starting?: number; queued: number };
+  active: { running: number; starting?: number; queued: number; waiting?: number };
 }

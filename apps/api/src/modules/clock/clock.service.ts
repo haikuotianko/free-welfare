@@ -43,11 +43,19 @@ export class ClockService implements OnModuleInit, OnModuleDestroy {
     const state = await this.loadState();
     void this.ensureAutoSync().catch(() => undefined);
     const now = platformNow(state.offsetMs);
-    const [upcoming, running, starting, queued] = await Promise.all([
+    const [upcoming, running, starting, queued, waiting] = await Promise.all([
       this.upcoming(now),
       this.prisma.client.run.count({ where: { status: 'running' } }),
       this.prisma.client.run.count({ where: { status: 'starting' } }),
-      this.prisma.client.run.count({ where: { status: 'queued' } }),
+      this.prisma.client.run.count({
+        where: {
+          status: 'queued',
+          OR: [{ notBefore: null }, { notBefore: { lte: now } }],
+        },
+      }),
+      this.prisma.client.run.count({
+        where: { status: 'queued', notBefore: { gt: now } },
+      }),
     ]);
     return {
       ...state,
@@ -55,7 +63,7 @@ export class ClockService implements OnModuleInit, OnModuleDestroy {
       now: now.toISOString(),
       timezone: CLOCK_TIMEZONE,
       upcoming,
-      active: { running: running + starting, starting, queued },
+      active: { running: running + starting, starting, queued, waiting },
     };
   }
 

@@ -328,10 +328,19 @@ export class QueueService {
 
   async status() {
     const config = await this.getConfig();
-    const [running, starting, queued, next] = await Promise.all([
+    const now = new Date();
+    const [running, starting, queued, waiting, next] = await Promise.all([
       this.prisma.client.run.count({ where: { status: 'running' } }),
       this.prisma.client.run.count({ where: { status: 'starting' } }),
-      this.prisma.client.run.count({ where: { status: 'queued' } }),
+      this.prisma.client.run.count({
+        where: {
+          status: 'queued',
+          OR: [{ notBefore: null }, { notBefore: { lte: now } }],
+        },
+      }),
+      this.prisma.client.run.count({
+        where: { status: 'queued', notBefore: { gt: now } },
+      }),
       this.prisma.client.run.findMany({
         where: { status: 'queued' },
         orderBy: { createdAt: 'asc' },
@@ -363,7 +372,7 @@ export class QueueService {
     ]);
     return {
       config,
-      active: { running, starting, queued },
+      active: { running, starting, queued, waiting },
       queue: next.map((run) => ({
         id: run.id,
         createdAt: run.createdAt,

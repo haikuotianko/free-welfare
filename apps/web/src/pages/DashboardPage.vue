@@ -110,6 +110,7 @@ const queueCounts = computed(() => ({
   running: queueLive.value?.active.running ?? summary.value?.runs.running ?? 0,
   starting: queueLive.value?.active.starting ?? 0,
   queued: queueLive.value?.active.queued ?? summary.value?.runs.queued ?? 0,
+  waiting: queueLive.value?.active.waiting ?? 0,
 }));
 const selectedLabel = computed(() =>
   accountStore.selectedAccount ? accountStore.selectedAccount.displayName : '全部账号',
@@ -362,7 +363,7 @@ onUnmounted(() => {
     </template>
 
     <div
-      v-if="queueCounts.running > 0 || queueCounts.starting > 0 || queueCounts.queued > 0"
+      v-if="queueCounts.running > 0 || queueCounts.starting > 0 || queueCounts.queued > 0 || queueCounts.waiting > 0"
       class="card flex flex-wrap items-center justify-between gap-3 border-amber-200 bg-amber-50/70 dark:border-amber-900/60 dark:bg-amber-950/20"
     >
       <div class="flex flex-wrap items-center gap-2 text-sm">
@@ -370,6 +371,7 @@ onUnmounted(() => {
         <span v-if="queueCounts.running > 0">运行中 <b>{{ queueCounts.running }}</b></span>
         <span v-if="queueCounts.starting > 0">启动中 <b>{{ queueCounts.starting }}</b></span>
         <span v-if="queueCounts.queued > 0">排队中 <b>{{ queueCounts.queued }}</b></span>
+        <span v-if="queueCounts.waiting > 0">等待执行 <b>{{ queueCounts.waiting }}</b></span>
         <span class="text-xs text-slate-500">队列 3 秒实时刷新</span>
       </div>
       <RouterLink to="/runs" class="btn-ghost !px-3 !py-1.5">查看队列</RouterLink>

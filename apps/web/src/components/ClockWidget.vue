@@ -37,7 +37,7 @@ const dateTimeFormatter = new Intl.DateTimeFormat('zh-CN', {
 
 const upcoming = computed(() => data.value?.upcoming ?? []);
 const next = computed(() => upcoming.value[0] ?? null);
-const active = computed(() => data.value?.active ?? { running: 0, queued: 0 });
+const active = computed(() => data.value?.active ?? { running: 0, queued: 0, waiting: 0 });
 
 function scheduleRefresh() {
   if (refreshTimer) return;
@@ -115,7 +115,7 @@ onUnmounted(() => {
 
     <button
       class="flex min-h-10 items-center gap-1 rounded-xl border border-slate-200 px-2 py-1.5 text-xs text-slate-600 transition hover:bg-slate-100 dark:border-slate-700 dark:text-slate-300 dark:hover:bg-slate-800"
-      :title="active.running > 0 ? '有任务正在运行' : active.queued > 0 ? '有任务正在排队' : '下一个脚本运行时间'"
+      :title="active.running > 0 ? '有任务正在运行' : active.queued > 0 ? '有任务正在排队' : (active.waiting ?? 0) > 0 ? '有任务等待执行' : '下一个脚本运行时间'"
       @click.stop="open = !open"
     >
       <Timer class="h-3.5 w-3.5 text-brand-600 dark:text-brand-300" />
@@ -124,6 +124,7 @@ onUnmounted(() => {
         运行中
       </span>
       <span v-else-if="active.queued > 0" class="font-mono text-amber-600 dark:text-amber-300">排队 {{ active.queued }}</span>
+      <span v-else-if="(active.waiting ?? 0) > 0" class="font-mono text-sky-600 dark:text-sky-300">等待 {{ active.waiting }}</span>
       <span v-else class="hidden font-mono sm:inline">{{ next ? formatRemaining(remaining(next)) : '—' }}</span>
       <ChevronDown class="h-3 w-3" :class="{ 'rotate-180': open }" />
     </button>
@@ -143,9 +144,10 @@ onUnmounted(() => {
         </button>
       </div>
 
-      <div v-if="active.running > 0 || active.queued > 0" class="flex items-center gap-2 border-b border-slate-100 px-3 py-2 text-[10px] dark:border-slate-800">
+      <div v-if="active.running > 0 || active.queued > 0 || (active.waiting ?? 0) > 0" class="flex items-center gap-2 border-b border-slate-100 px-3 py-2 text-[10px] dark:border-slate-800">
         <span class="chip bg-amber-100 text-amber-700 dark:bg-amber-950/50 dark:text-amber-200">运行中 {{ active.running }}</span>
         <span class="chip bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-300">排队中 {{ active.queued }}</span>
+        <span v-if="(active.waiting ?? 0) > 0" class="chip bg-sky-50 text-sky-700 dark:bg-sky-900/30 dark:text-sky-100">等待执行 {{ active.waiting }}</span>
       </div>
 
       <div v-if="upcoming.length === 0" class="px-4 py-8 text-center text-xs text-slate-500">

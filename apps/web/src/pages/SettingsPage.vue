@@ -403,6 +403,8 @@ onMounted(load);
             <span>启动 <b>{{ queueStatus?.active.starting ?? 0 }}</b></span>
             <span class="text-slate-400">·</span>
             <span>排队 <b>{{ queueStatus?.active.queued ?? 0 }}</b></span>
+            <span class="text-slate-400">·</span>
+            <span>等待 <b>{{ queueStatus?.active.waiting ?? 0 }}</b></span>
           </div>
           <p class="mt-1 text-[11px] text-slate-500">实时统计，不需要保存。</p>
         </div>
