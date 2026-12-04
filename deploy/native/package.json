@@ -1,6 +1,6 @@
 {
   "name": "@free-welfare/native",
-  "version": "0.2.4",
+  "version": "0.2.5",
   "private": true,
   "type": "module",
   "description": "Free Welfare 原生启动器：内置 PostgreSQL，供 Windows/macOS/Linux 直接运行",
