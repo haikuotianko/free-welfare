@@ -160,12 +160,24 @@ export class SitesService {
       where: { id: wechatAccountId },
     });
     if (!account) throw new AppError('not_found', '微信账号不存在', 404);
-    return this.prisma.client.siteAccount.upsert({
+    const existing = await this.prisma.client.siteAccount.findUnique({
+      where: { siteId_wechatAccountId: { siteId, wechatAccountId } },
+      select: { id: true },
+    });
+    const binding = await this.prisma.client.siteAccount.upsert({
       where: { siteId_wechatAccountId: { siteId, wechatAccountId } },
       create: { siteId, wechatAccountId },
       update: {},
       include: { wechatAccount: true, pointAccount: true },
     });
+    if (!existing) {
+      try {
+        await this.queue.catchUpNewBinding(siteId, binding.id);
+      } catch (error) {
+        console.error('catch up new site account failed', error);
+      }
+    }
+    return binding;
   }
 
   async unbindAccount(siteId: string, accountId: string) {

@@ -15,7 +15,7 @@ function createService(install: () => Promise<unknown>, update: () => Promise<un
       },
     },
   };
-  const service = new AppStoreService(prisma as never, {} as never, {} as never);
+  const service = new AppStoreService(prisma as never, {} as never, {} as never, {} as never);
   (service as unknown as { install: typeof install }).install = install;
   (service as unknown as { update: typeof update }).update = update;
   return service;

@@ -109,4 +109,55 @@ describe('QueueService missed schedules', () => {
       expect.objectContaining({ siteAccountId: 'site-account-1' }),
     );
   });
+
+  it('新绑定账号时补跑当天已经错过的计划', async () => {
+    const { service, enqueue } = createCatchUpService([]);
+    const result = await service.catchUpNewBinding('site-1', 'site-account-1');
+
+    expect(result.queued).toBe(1);
+    expect(enqueue).toHaveBeenCalledWith(
+      expect.objectContaining({ siteScriptId: 'script-1', siteAccountId: 'site-account-1' }),
+    );
+  });
+
+  it('账号今天已经运行过则不再补跑', async () => {
+    const { service, enqueue } = createCatchUpService([{ createdAt: new Date() }]);
+    const result = await service.catchUpNewBinding('site-1', 'site-account-1');
+
+    expect(result.queued).toBe(0);
+    expect(enqueue).not.toHaveBeenCalled();
+  });
 });
+
+function createCatchUpService(runs: Array<{ createdAt: Date }>) {
+  const now = new Date();
+  const prisma = {
+    client: {
+      siteAccount: {
+        findUnique: vi.fn(async () => ({
+          siteId: 'site-1',
+          disabled: false,
+          wechatAccount: { disabled: false, timeOffsetMinutes: 0 },
+        })),
+      },
+      siteScript: {
+        findMany: vi.fn(async () => [
+          {
+            id: 'script-1',
+            cron: '0 8 * * *',
+            timezone: 'Asia/Shanghai',
+            lastRunAt: now,
+            nextRunAt: new Date(now.getTime() + 86_400_000),
+          },
+        ]),
+      },
+      run: {
+        findMany: vi.fn(async () => runs),
+      },
+    },
+  };
+  const service = new QueueService(prisma as never);
+  const enqueue = vi.fn(async () => ({ id: 'run' }));
+  (service as unknown as { enqueue: typeof enqueue }).enqueue = enqueue;
+  return { service, enqueue };
+}

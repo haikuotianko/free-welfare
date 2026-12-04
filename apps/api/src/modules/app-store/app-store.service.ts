@@ -10,6 +10,7 @@ import { SecurityService } from '../../common/security.service';
 import { siteDir } from '../../common/app-data';
 import { readSourceBuffer } from '../../common/source-content';
 import { ScriptsService } from '../scripts/scripts.service';
+import { QueueService } from '../queue/queue.service';
 
 const MAX_BUNDLE_BYTES = 4 * 1024 * 1024;
 const MAX_FILES = 100;
@@ -208,6 +209,7 @@ export class AppStoreService {
     private readonly prisma: PrismaService,
     private readonly scripts: ScriptsService,
     private readonly security: SecurityService,
+    private readonly queue: QueueService,
   ) {}
 
   sources() {
@@ -744,7 +746,16 @@ export class AppStoreService {
         select: { id: true },
       });
       for (const account of accounts) {
-        await this.prisma.client.siteAccount.upsert({
+        const existingBinding = await this.prisma.client.siteAccount.findUnique({
+          where: {
+            siteId_wechatAccountId: {
+              siteId: site.id,
+              wechatAccountId: account.id,
+            },
+          },
+          select: { id: true },
+        });
+        const binding = await this.prisma.client.siteAccount.upsert({
           where: {
             siteId_wechatAccountId: {
               siteId: site.id,
@@ -758,6 +769,13 @@ export class AppStoreService {
           },
           update: {},
         });
+        if (!existingBinding) {
+          try {
+            await this.queue.catchUpNewBinding(site.id, binding.id);
+          } catch (error) {
+            console.error('catch up new site account failed', error);
+          }
+        }
         bound += 1;
       }
     }

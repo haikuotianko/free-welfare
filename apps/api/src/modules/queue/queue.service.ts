@@ -13,6 +13,16 @@ import { AppError } from '../../common/app-error';
 
 const ACTIVE_STATUSES = ['starting', 'running'];
 
+function sameDayInZone(left: Date, right: Date, timeZone: string) {
+  const formatter = new Intl.DateTimeFormat('en-CA', {
+    timeZone: timeZone || DEFAULT_TIMEZONE,
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+  });
+  return formatter.format(left) === formatter.format(right);
+}
+
 export interface EnqueueInput {
   taskId?: string;
   siteScriptId?: string;
@@ -196,6 +206,91 @@ export class QueueService {
         (a, b) => a.accountName.localeCompare(b.accountName, 'zh-CN'),
       ),
     };
+  }
+
+  /**
+   * 新绑定账号时补跑当天已经错过的一次计划：
+   * 只处理 nextRunAt 在未来（正常调度不会马上跑）、但今天的计划已经执行过的脚本。
+   */
+  async catchUpNewBinding(siteId: string, siteAccountId: string) {
+    const now = new Date();
+    const account = await this.prisma.client.siteAccount.findUnique({
+      where: { id: siteAccountId },
+      select: {
+        siteId: true,
+        disabled: true,
+        wechatAccount: { select: { disabled: true, timeOffsetMinutes: true } },
+      },
+    });
+    if (
+      !account ||
+      account.siteId !== siteId ||
+      account.disabled ||
+      account.wechatAccount.disabled
+    ) {
+      return { queued: 0, skipped: 0 };
+    }
+
+    const scripts = await this.prisma.client.siteScript.findMany({
+      where: {
+        siteId,
+        enabled: true,
+        cron: { not: '' },
+        nextRunAt: { gt: now },
+        lastRunAt: { not: null },
+      },
+      select: {
+        id: true,
+        cron: true,
+        timezone: true,
+        lastRunAt: true,
+      },
+    });
+
+    let queued = 0;
+    let skipped = 0;
+    for (const script of scripts) {
+      if (
+        !script.lastRunAt ||
+        !sameDayInZone(script.lastRunAt, now, script.timezone || DEFAULT_TIMEZONE)
+      ) {
+        skipped += 1;
+        continue;
+      }
+
+      const existingRuns = await this.prisma.client.run.findMany({
+        where: {
+          siteScriptId: script.id,
+          siteAccountId,
+          createdAt: { gte: new Date(now.getTime() - 2 * 86_400_000) },
+        },
+        select: { createdAt: true },
+      });
+      if (
+        existingRuns.some((run) =>
+          sameDayInZone(run.createdAt, now, script.timezone || DEFAULT_TIMEZONE),
+        )
+      ) {
+        skipped += 1;
+        continue;
+      }
+
+      try {
+        const offsetMinutes = account.wechatAccount.timeOffsetMinutes ?? 0;
+        await this.enqueue({
+          siteScriptId: script.id,
+          siteId,
+          siteAccountId,
+          notBefore:
+            offsetMinutes > 0 ? new Date(Date.now() + offsetMinutes * 60_000) : null,
+        });
+        queued += 1;
+      } catch {
+        skipped += 1;
+      }
+    }
+
+    return { queued, skipped };
   }
 
   private loadMissedScripts(now: Date) {
