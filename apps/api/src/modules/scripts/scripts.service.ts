@@ -39,6 +39,8 @@ const indexAppScriptSchema = z.object({
   args: z.string().max(500).default(''),
   capabilities: z.array(z.enum(CAPABILITIES)).default([]),
   enabled: z.boolean().default(false),
+  background: z.boolean().default(false),
+  timeout_minutes: z.number().int().min(1).max(1440).nullable().default(null),
 });
 
 const indexAppEnvSchema = z.object({
@@ -146,6 +148,8 @@ type InstalledSiteForSync = {
     description: string;
     enabled: boolean;
     capabilities: string[];
+    background: boolean;
+    timeoutMinutes: number | null;
   }>;
 };
 
@@ -288,7 +292,9 @@ export class ScriptsService {
         const metadataChanged =
           installed.name !== script.name ||
           installed.description !== (script.description || '') ||
-          !sameCapabilities(installed.capabilities, script.capabilities || []);
+          !sameCapabilities(installed.capabilities, script.capabilities || []) ||
+          Boolean(installed.background) !== Boolean(script.background) ||
+          (installed.timeoutMinutes ?? null) !== (script.timeout_minutes ?? null);
         const sourceStatusChanged =
           previousEnabled !== undefined && previousEnabled !== sourceEnabled;
         scripts.push({
@@ -414,6 +420,8 @@ export class ScriptsService {
               description: true,
               enabled: true,
               capabilities: true,
+              background: true,
+              timeoutMinutes: true,
             },
           },
         },

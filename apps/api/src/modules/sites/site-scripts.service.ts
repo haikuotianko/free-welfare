@@ -19,6 +19,8 @@ export interface SiteScriptInput {
   cron?: string;
   timezone?: string;
   capabilities?: string[];
+  background?: boolean;
+  timeoutMinutes?: number | null;
   enabled?: boolean;
 }
 
@@ -60,6 +62,8 @@ export class SiteScriptsService {
         cron: input.cron ?? '',
         timezone: input.timezone ?? DEFAULT_TIMEZONE,
         capabilities: input.capabilities ?? [],
+        background: input.background ?? false,
+        timeoutMinutes: input.timeoutMinutes ?? null,
         enabled: input.enabled ?? true,
       },
     });
@@ -89,6 +93,8 @@ export class SiteScriptsService {
       data.nextRunAt = null;
     }
     if (input.capabilities !== undefined) data.capabilities = input.capabilities;
+    if (input.background !== undefined) data.background = input.background;
+    if (input.timeoutMinutes !== undefined) data.timeoutMinutes = input.timeoutMinutes;
     if (input.enabled !== undefined) data.enabled = input.enabled;
 
     const script = await this.prisma.client.siteScript.update({ where: { id: scriptId }, data });

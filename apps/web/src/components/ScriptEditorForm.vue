@@ -11,6 +11,8 @@ export interface ScriptFormValue {
   args: string;
   cron: string;
   enabled: boolean;
+  background: boolean;
+  timeoutMinutes: string;
 }
 
 defineProps<{
@@ -59,7 +61,27 @@ const emit = defineEmits<{ save: []; cancel: []; editCron: [] }>();
           {{ form.cron ? describeCron(form.cron) : '不自动运行，只能手动执行' }}
         </p>
       </div>
+      <div>
+        <label class="label">执行超时（分钟）</label>
+        <input
+          v-model="form.timeoutMinutes"
+          class="input"
+          type="number"
+          min="1"
+          max="1440"
+          placeholder="留空使用应用/系统超时"
+        />
+        <p class="mt-1 text-xs text-slate-500">留空时依次使用应用设置、系统默认超时</p>
+      </div>
+      <div class="flex items-end">
+        <label class="flex items-center gap-2 text-sm">
+          <input v-model="form.background" type="checkbox" /> 后台允许
+        </label>
+      </div>
     </div>
+    <p class="text-xs text-slate-500">
+      后台允许：长耗时脚本使用独立的后台执行槽位，不占用普通队列并发，避免阻塞其他脚本。
+    </p>
     <label class="flex items-center gap-2 text-sm">
       <input v-model="form.enabled" type="checkbox" /> 启用
     </label>

@@ -89,6 +89,7 @@ export function normalizeQueueConfig(input: Partial<QueueConfig>): QueueConfig {
 export function effectiveRunTimeoutMinutes(
   siteTimeoutMinutes: number | null | undefined,
   systemTimeoutMinutes: number,
+  scriptTimeoutMinutes?: number | null,
 ): number {
-  return siteTimeoutMinutes ?? systemTimeoutMinutes;
+  return scriptTimeoutMinutes ?? siteTimeoutMinutes ?? systemTimeoutMinutes;
 }

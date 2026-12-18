@@ -296,6 +296,8 @@ export interface SiteScript {
   nextRunAt?: string | null;
   lastRunAt?: string | null;
   capabilities: string[];
+  background: boolean;
+  timeoutMinutes: number | null;
   enabled: boolean;
   createdAt: string;
   updatedAt: string;

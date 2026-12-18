@@ -393,27 +393,49 @@ export class QueueService {
   async describe(runId: string): Promise<QueueTicket | null> {
     const run = await this.prisma.client.run.findUnique({
       where: { id: runId },
-      select: { status: true, createdAt: true, notBefore: true },
+      select: {
+        status: true,
+        createdAt: true,
+        notBefore: true,
+        siteScript: { select: { background: true } },
+      },
     });
     if (!run || (run.status !== 'queued' && run.status !== 'starting')) {
       return null;
     }
+    const background = Boolean(run.siteScript?.background);
     const config = await this.getConfig();
-    const [running, starting, queued, ahead] = await Promise.all([
-      this.prisma.client.run.count({ where: { status: 'running' } }),
-      this.prisma.client.run.count({ where: { status: 'starting' } }),
-      this.prisma.client.run.count({ where: { status: 'queued' } }),
-      this.prisma.client.run.count({
-        where: { status: 'queued', createdAt: { lt: run.createdAt } },
+    const [active, queued] = await Promise.all([
+      this.prisma.client.run.findMany({
+        where: { status: { in: ACTIVE_STATUSES } },
+        select: { status: true, siteScript: { select: { background: true } } },
+      }),
+      this.prisma.client.run.findMany({
+        where: { status: 'queued' },
+        select: {
+          createdAt: true,
+          siteScript: { select: { background: true } },
+        },
       }),
     ]);
+    const poolActive = active.filter(
+      (item) => Boolean(item.siteScript?.background) === background,
+    );
+    const poolQueued = queued.filter(
+      (item) => Boolean(item.siteScript?.background) === background,
+    );
+    const running = poolActive.filter((item) => item.status === 'running').length;
+    const starting = poolActive.filter((item) => item.status === 'starting').length;
+    const ahead = poolQueued.filter(
+      (item) => item.createdAt.getTime() < run.createdAt.getTime(),
+    ).length;
     const immediate = run.status === 'starting';
     return {
       position: immediate ? 0 : ahead + 1,
       ahead: immediate ? 0 : ahead,
       running,
       starting,
-      queued,
+      queued: poolQueued.length,
       concurrency: config.concurrency,
       perAccountConcurrency: config.perAccountConcurrency,
       perSiteConcurrency: config.perSiteConcurrency,
@@ -454,33 +476,57 @@ export class QueueService {
     }
     const config = await this.getConfig();
     const now = new Date();
+    let background = false;
+    if (input.siteScriptId) {
+      const siteScript = await this.prisma.client.siteScript.findUnique({
+        where: { id: input.siteScriptId },
+        select: { background: true },
+      });
+      background = Boolean(siteScript?.background);
+    }
     const [active, queued] = await Promise.all([
       this.prisma.client.run.findMany({
         where: { status: { in: ACTIVE_STATUSES } },
-        select: { status: true, siteId: true, siteAccountId: true },
+        select: {
+          status: true,
+          siteId: true,
+          siteAccountId: true,
+          siteScript: { select: { background: true } },
+        },
       }),
       this.prisma.client.run.findMany({
         where: { status: 'queued' },
         orderBy: { createdAt: 'asc' },
-        select: { id: true, createdAt: true, notBefore: true },
+        select: {
+          id: true,
+          createdAt: true,
+          notBefore: true,
+          siteScript: { select: { background: true } },
+        },
       }),
     ]);
+    const poolActive = active.filter(
+      (run) => Boolean(run.siteScript?.background) === background,
+    );
+    const poolQueued = queued.filter(
+      (run) => Boolean(run.siteScript?.background) === background,
+    );
 
-    const eligibleQueued = queued.filter(
+    const eligibleQueued = poolQueued.filter(
       (run) => !run.notBefore || run.notBefore.getTime() <= now.getTime(),
     ).length;
     const activeForAccount = input.siteAccountId
-      ? active.filter((run) => run.siteAccountId === input.siteAccountId).length
+      ? poolActive.filter((run) => run.siteAccountId === input.siteAccountId).length
       : 0;
     const activeForSite = input.siteId
-      ? active.filter((run) => run.siteId === input.siteId).length
+      ? poolActive.filter((run) => run.siteId === input.siteId).length
       : 0;
     const requestedNotBefore = input.notBefore ?? null;
     const requestEligible =
       !requestedNotBefore || requestedNotBefore.getTime() <= now.getTime();
 
     const hasCapacity =
-      active.length < config.concurrency &&
+      poolActive.length < config.concurrency &&
       activeForAccount < config.perAccountConcurrency &&
       (config.perSiteConcurrency === 0 ||
         !input.siteId ||
@@ -525,20 +571,20 @@ export class QueueService {
         level: 'info',
         message: willStartImmediately
           ? '已分配到执行槽位，等待 worker 启动'
-          : `已加入执行队列，前方 ${queued.length} 个任务`,
+          : `已加入执行队列，前方 ${poolQueued.length} 个任务`,
       },
     });
 
-    const running = active.filter((item) => item.status === 'running').length;
+    const running = poolActive.filter((item) => item.status === 'running').length;
     const starting =
-      active.filter((item) => item.status === 'starting').length +
+      poolActive.filter((item) => item.status === 'starting').length +
       (willStartImmediately ? 1 : 0);
     const ticket: QueueTicket = {
-      position: willStartImmediately ? 0 : queued.length + 1,
-      ahead: willStartImmediately ? 0 : queued.length,
+      position: willStartImmediately ? 0 : poolQueued.length + 1,
+      ahead: willStartImmediately ? 0 : poolQueued.length,
       running,
       starting,
-      queued: willStartImmediately ? queued.length : queued.length + 1,
+      queued: willStartImmediately ? poolQueued.length : poolQueued.length + 1,
       concurrency: config.concurrency,
       perAccountConcurrency: config.perAccountConcurrency,
       perSiteConcurrency: config.perSiteConcurrency,

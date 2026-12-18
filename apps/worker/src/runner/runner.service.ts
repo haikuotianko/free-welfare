@@ -146,22 +146,35 @@ export class RunnerService implements OnModuleInit, OnModuleDestroy {
       const now = new Date();
       const active = await this.prisma.client.run.findMany({
         where: { status: { in: ['starting', 'running'] } },
-        select: { status: true, siteId: true, siteAccountId: true },
+        select: {
+          status: true,
+          siteId: true,
+          siteAccountId: true,
+          siteScript: { select: { background: true } },
+        },
       });
-
-      const activeByAccount = new Map<string, number>();
-      const activeBySite = new Map<string, number>();
-      for (const run of active) {
-        if (run.siteAccountId) {
-          activeByAccount.set(
-            run.siteAccountId,
-            (activeByAccount.get(run.siteAccountId) ?? 0) + 1,
-          );
+      const isBackgroundRun = (run: { siteScript?: { background?: boolean } | null }) =>
+        Boolean(run.siteScript?.background);
+      const countActive = (runs: typeof active) => {
+        const byAccount = new Map<string, number>();
+        const bySite = new Map<string, number>();
+        for (const run of runs) {
+          if (run.siteAccountId) {
+            byAccount.set(
+              run.siteAccountId,
+              (byAccount.get(run.siteAccountId) ?? 0) + 1,
+            );
+          }
+          if (run.siteId) {
+            bySite.set(run.siteId, (bySite.get(run.siteId) ?? 0) + 1);
+          }
         }
-        if (run.siteId) {
-          activeBySite.set(run.siteId, (activeBySite.get(run.siteId) ?? 0) + 1);
-        }
-      }
+        return { byAccount, bySite };
+      };
+      const normalActive = active.filter((run) => !isBackgroundRun(run));
+      const backgroundActive = active.filter((run) => isBackgroundRun(run));
+      const normalActiveCounts = countActive(normalActive);
+      const backgroundActiveCounts = countActive(backgroundActive);
 
       // starting 已经占用了并发额度，直接认领成 running，不额外占用新额度。
       const starting = await this.prisma.client.run.findMany({
@@ -178,8 +191,9 @@ export class RunnerService implements OnModuleInit, OnModuleDestroy {
         if (claimed.count === 1) this.startRun(candidate.id);
       }
 
-      let slots = config.concurrency - active.length;
-      if (slots <= 0) return;
+      let normalSlots = config.concurrency - normalActive.length;
+      let backgroundSlots = config.concurrency - backgroundActive.length;
+      if (normalSlots <= 0 && backgroundSlots <= 0) return;
 
       const queued = await this.prisma.client.run.findMany({
         where: {
@@ -187,15 +201,22 @@ export class RunnerService implements OnModuleInit, OnModuleDestroy {
           OR: [{ notBefore: null }, { notBefore: { lte: now } }],
         },
         orderBy: { createdAt: 'asc' },
-        take: 100,
-        select: { id: true, siteId: true, siteAccountId: true },
+        take: 200,
+        select: {
+          id: true,
+          siteId: true,
+          siteAccountId: true,
+          siteScript: { select: { background: true } },
+        },
       });
 
       for (const candidate of queued) {
-        if (slots <= 0) break;
+        const isBackground = isBackgroundRun(candidate);
+        if (isBackground ? backgroundSlots <= 0 : normalSlots <= 0) continue;
+        const counts = isBackground ? backgroundActiveCounts : normalActiveCounts;
         if (
           candidate.siteAccountId &&
-          (activeByAccount.get(candidate.siteAccountId) ?? 0) >=
+          (counts.byAccount.get(candidate.siteAccountId) ?? 0) >=
             config.perAccountConcurrency
         ) {
           continue;
@@ -203,7 +224,7 @@ export class RunnerService implements OnModuleInit, OnModuleDestroy {
         if (
           config.perSiteConcurrency > 0 &&
           candidate.siteId &&
-          (activeBySite.get(candidate.siteId) ?? 0) >= config.perSiteConcurrency
+          (counts.bySite.get(candidate.siteId) ?? 0) >= config.perSiteConcurrency
         ) {
           continue;
         }
@@ -214,17 +235,18 @@ export class RunnerService implements OnModuleInit, OnModuleDestroy {
         });
         if (claimed.count !== 1) continue;
 
-        slots -= 1;
+        if (isBackground) backgroundSlots -= 1;
+        else normalSlots -= 1;
         if (candidate.siteAccountId) {
-          activeByAccount.set(
+          counts.byAccount.set(
             candidate.siteAccountId,
-            (activeByAccount.get(candidate.siteAccountId) ?? 0) + 1,
+            (counts.byAccount.get(candidate.siteAccountId) ?? 0) + 1,
           );
         }
         if (candidate.siteId) {
-          activeBySite.set(
+          counts.bySite.set(
             candidate.siteId,
-            (activeBySite.get(candidate.siteId) ?? 0) + 1,
+            (counts.bySite.get(candidate.siteId) ?? 0) + 1,
           );
         }
         this.startRun(candidate.id);
@@ -491,6 +513,7 @@ export class RunnerService implements OnModuleInit, OnModuleDestroy {
         effectiveRunTimeoutMinutes(
           site.runTimeoutMinutes,
           runtimeConfig.runTimeoutMinutes,
+          run.siteScript.timeoutMinutes,
         ) * 60;
     } else if (run.task && run.task.binding) {
       const binding = run.task.binding;

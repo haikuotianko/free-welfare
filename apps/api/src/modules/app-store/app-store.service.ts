@@ -27,6 +27,9 @@ type ScriptMeta = {
   args?: string;
   capabilities?: string[];
   enabled?: boolean;
+  background?: boolean;
+  timeout_minutes?: number | null;
+  timeoutMinutes?: number | null;
 };
 
 type EnvMeta = {
@@ -694,6 +697,9 @@ export class AppStoreService {
         name: script.name || basename(filePath).replace(/\.[^.]+$/, ''),
         description: script.description || '',
         capabilities: capabilitiesOf(script.capabilities),
+        background: script.background === true,
+        timeoutMinutes:
+          script.timeout_minutes ?? script.timeoutMinutes ?? null,
         filePath,
       };
       const saved = current
@@ -704,6 +710,8 @@ export class AppStoreService {
                   name: base.name,
                   description: base.description,
                   capabilities: base.capabilities,
+                  background: base.background,
+                  timeoutMinutes: base.timeoutMinutes,
                 }
               : {
                   ...base,

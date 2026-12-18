@@ -446,6 +446,8 @@ model SiteScript {
   nextRunAt    DateTime?
   lastRunAt    DateTime?
   capabilities String[] @default([])
+  background   Boolean  @default(false)
+  timeoutMinutes Int?
   enabled      Boolean  @default(true)
   createdAt    DateTime @default(now())
   updatedAt    DateTime @updatedAt

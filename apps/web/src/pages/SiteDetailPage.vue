@@ -150,6 +150,8 @@ const scriptForm = reactive({
   args: '',
   cron: '',
   enabled: true,
+  background: false,
+  timeoutMinutes: '',
 });
 
 const fileEditor = reactive({
@@ -787,6 +789,8 @@ function resetScriptForm() {
   scriptForm.args = '';
   scriptForm.cron = '';
   scriptForm.enabled = true;
+  scriptForm.background = false;
+  scriptForm.timeoutMinutes = '';
 }
 
 function applyCron(cron: string) {
@@ -808,6 +812,11 @@ function editScript(script: SiteScript) {
   scriptForm.args = script.args;
   scriptForm.cron = script.cron ?? '';
   scriptForm.enabled = script.enabled;
+  scriptForm.background = Boolean(script.background);
+  scriptForm.timeoutMinutes =
+    script.timeoutMinutes === null || script.timeoutMinutes === undefined
+      ? ''
+      : String(script.timeoutMinutes);
   scriptEditing.value = true;
   message.value = '';
   error.value = '';
@@ -825,6 +834,15 @@ async function saveScript() {
     showToast('名称和脚本文件不能为空', 'error');
     return;
   }
+  const timeoutText = String(scriptForm.timeoutMinutes ?? '').trim();
+  const timeoutMinutes = timeoutText ? Number(timeoutText) : null;
+  if (
+    timeoutMinutes !== null &&
+    (!Number.isInteger(timeoutMinutes) || timeoutMinutes < 1 || timeoutMinutes > 1440)
+  ) {
+    showToast('执行超时必须是 1-1440 的整数分钟', 'error');
+    return;
+  }
   savingScript.value = true;
   try {
     const body = {
@@ -836,6 +854,8 @@ async function saveScript() {
       timezone:
         Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC',
       enabled: scriptForm.enabled,
+      background: scriptForm.background,
+      timeoutMinutes,
     };
     if (scriptForm.id) {
       const updated = await api.patch<SiteScript>(`/sites/${id.value}/scripts/${scriptForm.id}`, body);
@@ -1367,6 +1387,12 @@ onUnmounted(() => {
                 <span class="font-medium">{{ script.name }}</span>
                 <span class="chip" :class="script.enabled ? 'bg-emerald-50 text-emerald-700 dark:bg-emerald-950/40 dark:text-emerald-200' : 'bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-300'">
                   {{ script.enabled ? '启用' : '停用' }}
+                </span>
+                <span v-if="script.background" class="chip bg-violet-50 text-violet-700 dark:bg-violet-950/40 dark:text-violet-200">
+                  后台允许
+                </span>
+                <span v-if="script.timeoutMinutes" class="chip bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-300">
+                  超时 {{ script.timeoutMinutes }} 分钟
                 </span>
               </div>
               <div v-if="script.description" class="mt-1 text-xs text-slate-500">{{ script.description }}</div>

@@ -114,6 +114,8 @@ function build() {
         args: script.args || '',
         capabilities: script.capabilities || [],
         enabled: script.enabled === true,
+        background: script.background === true,
+        timeout_minutes: script.timeoutMinutes ?? null,
       })),
       bundle_url: `${bundleBase}/${app.key}.json`,
     });

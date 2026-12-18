@@ -38,7 +38,10 @@ describe('readQueueConfig', () => {
 });
 
 describe('effectiveRunTimeoutMinutes', () => {
-  it('prefers the site override and falls back to the system value', () => {
+  it('prefers the script override, then the site override, then the system value', () => {
+    expect(effectiveRunTimeoutMinutes(5, 2, 8)).toBe(8);
+    expect(effectiveRunTimeoutMinutes(5, 2, null)).toBe(5);
+    expect(effectiveRunTimeoutMinutes(null, 2, null)).toBe(2);
     expect(effectiveRunTimeoutMinutes(5, 2)).toBe(5);
     expect(effectiveRunTimeoutMinutes(null, 2)).toBe(2);
     expect(effectiveRunTimeoutMinutes(undefined, 2)).toBe(2);
